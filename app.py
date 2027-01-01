@@ -249,5 +249,11 @@ def boss_game():
 def dave_game():
     return render_template("dave.html")
 
+
+@app.route("/pigs")
+def pigs_game():
+    return render_template("pigs.html")
+
+
 if __name__ == "__main__":
     app.run(debug=True)
