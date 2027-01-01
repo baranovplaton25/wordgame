@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Свиньи-разрушители</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: radial-gradient(circle at top, #223355, #0b1020);
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    user-select: none;
+  }
+  h1 { margin: 5px 0 10px; font-size: 34px; text-shadow: 0 0 14px #4af; }
+  .top-bar {
+    display: flex; gap: 20px; align-items: center; margin-bottom: 12px;
+  }
+  button, select {
+    background: linear-gradient(90deg, #ff7e5f, #feb47b);
+    border: none; border-radius: 12px; padding: 10px 20px;
+    font-weight: 800; font-size: 18px; color: #1a1a2e; cursor: pointer;
+  }
+  button:hover { filter: brightness(1.1); }
+  .info { font-size: 20px; }
+
+  #boardWrap {
+    position: relative;
+    background: rgba(0,0,0,0.35);
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 20px;
+    padding: 12px;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+  }
+  canvas { display: block; border-radius: 14px; background: #12182b; }
+
+  .queue-box {
+    margin-top: 16px;
+    width: 760px; max-width: 96vw;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.18);
+    border-radius: 18px;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .queue-title { font-size: 16px; opacity: 0.8; }
+  .queue-row {
+    display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+  }
+  .pig-card {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px 6px 6px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.12);
+    border: 2px solid rgba(255,255,255,0.25);
+    min-width: 120px;
+  }
+  .pig-card.active { border-color: #ffd93d; box-shadow: 0 0 18px #ffd93d88; background: rgba(255,217,61,0.15); }
+  .pig-avatar {
+    width: 46px; height: 46px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px; position: relative;
+    border: 3px solid #fff;
+  }
+  .pig-avatar::after { content: "🐽"; font-size: 18px; position: absolute; }
+  .pig-stats { font-size: 15px; line-height: 1.2; }
+  .pig-stats b { font-size: 18px; color: #ffd93d; }
+  .status-msg { font-size: 18px; min-height: 26px; margin-top: 8px; text-align: center; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<h1>🐷 Свиньи-разрушители</h1>
+
+<div class="top-bar">
+  <label>Точек:
+    <select id="sizeSelect">
+      <option value="150">150 (легко)</option>
+      <option value="250" selected>250 (средне)</option>
+      <option value="400">400 (сложно)</option>
+      <option value="500">500 (хардкор)</option>
+    </select>
+  </label>
+  <button onclick="newGame()">Новая игра</button>
+</div>
+
+<div id="boardWrap">
+  <canvas id="board" width="760" height="560"></canvas>
+</div>
+
+<div class="queue-box">
+  <div class="queue-title">Очередь свиней (текущая + 3 следующих):</div>
+  <div class="queue-row" id="queueRow"></div>
+  <div class="status-msg" id="statusMsg">Нажми «Новая игра»</div>
+</div>
+
+<script>
+// ==================== ПАЛИТРА И КОНСТАНТЫ ====================
+const COLORS = [
+  "#ff4d6d", // красный
+  "#ffd93d", // жёлтый
+  "#6bcB77", // зелёный
+  "#4d96ff", // синий
+  "#b983ff", // фиолетовый
+  "#ff9f1c", // оранжевый
+  "#00d4ff", // голубой
+  "#ff6ec7", // розовый
+  "#c0e218", // лайм
+  "#ff7b7b", // коралл
+];
+
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+const W = canvas.width, H = canvas.height;
+
+let grid = [];          // матрица точек {color, alive, x, y, r}
+let cols = 0, rows = 0;
+let cellSize = 0;
+let totalAlive = 0;
+
+let pigs = [];          // очередь голов: {color, count, id}
+let activeIndex = 0;
+let shootingAnimation = null; // {pigIndex, targets:[indices], timer}
+
+let gameRunning = false;
+let lastTime = 0;
+
+// ==================== ГЕНЕРАЦИЯ ПОЛЯ ====================
+function shapeInside(nx, ny) {
+  // nx, ny от -1 до 1
+  // Сердце
+  const x = nx * 1.1, y = -ny * 1.1 + 0.2;
+  return Math.pow(x*x + y*y - 0.7, 3) - x*x * y*y*y <= 0;
+}
+
+function generateBoard(totalPoints, colorCount) {
+  // Подбираем сетку, чтобы получить около totalPoints
+  cols = Math.round(Math.sqrt(totalPoints * 1.2));
+  rows = Math.round(Math.sqrt(totalPoints * 0.85));
+  cellSize = Math.min(Math.floor((W - 40) / cols), Math.floor((H - 40) / rows));
+  const offsetX = (W - cols * cellSize) / 2;
+  const offsetY = (H - rows * cellSize) / 2;
+
+  const candidates = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const nx = ((c + 0.5) / cols) * 2 - 1;
+      const ny = ((r + 0.5) / rows) * 2 - 1;
+      if (shapeInside(nx, ny)) {
+        candidates.push({ r, c });
+      }
+    }
+  }
+
+  // Если точек получилось слишком мало — добавим все подряд до нормы
+  if (candidates.length < totalPoints * 0.7) {
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (!candidates.find(p => p.r === r && p.c === c)) {
+          const nx = ((c + 0.5) / cols) * 2 - 1;
+          const ny = ((r + 0.5) / rows) * 2 - 1;
+          if (Math.hypot(nx, ny) <= 0.95) candidates.push({ r, c });
+        }
+      }
+    }
+  }
+
+  // Оставляем нужное количество (или меньше, если форма не влезла)
+  const selected = candidates.slice(0, totalPoints);
+
+  grid = [];
+  for (let r = 0; r < rows; r++) {
+    grid[r] = [];
+    for (let c = 0; c < cols; c++) {
+      grid[r][c] = null;
+    }
+  }
+
+  // Назначаем цвета «пятнами», чтобы были группы
+  const palette = COLORS.slice(0, colorCount);
+  // Случайные центры кластеров
+  const clusterCenters = [];
+  for (let i = 0; i < colorCount; i++) {
+    const angle = (i / colorCount) * Math.PI * 2;
+    const rad = 0.35 + Math.random() * 0.35;
+    clusterCenters.push({
+      x: Math.cos(angle) * rad,
+      y: Math.sin(angle) * rad,
+      color: palette[i]
+    });
+  }
+
+  selected.forEach(({ r, c }) => {
+    const nx = ((c + 0.5) / cols) * 2 - 1;
+    const ny = ((r + 0.5) / rows) * 2 - 1;
+    // Ищем ближайший центр + немного шума
+    let best = clusterCenters[0], bestDist = Infinity;
+    clusterCenters.forEach(cc => {
+      const d = Math.hypot(nx - cc.x + (Math.random() - 0.5) * 0.25, ny - cc.y + (Math.random() - 0.5) * 0.25);
+      if (d < bestDist) { bestDist = d; best = cc; }
+    });
+    grid[r][c] = {
+      color: best.color,
+      alive: true,
+      x: offsetX + c * cellSize + cellSize / 2,
+      y: offsetY + r * cellSize + cellSize / 2,
+      r: cellSize * 0.42,
+      row: r,
+      col: c
+    };
+    totalAlive++;
+  });
+}
+
+// ==================== ГЕНЕРАЦИЯ СВИНЕЙ ====================
+function generatePigs(colorCount) {
+  const palette = COLORS.slice(0, colorCount);
+  const queue = [];
+  let id = 0;
+
+  // Подсчитываем, сколько точек каждого цвета, чтобы распределить силы свиней
+  const colorCounts = {};
+  palette.forEach(c => colorCounts[c] = 0);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const cell = grid[r][c];
+      if (cell && cell.alive) colorCounts[cell.color]++;
+    }
+  }
+
+  // Создаём свиней: на каждый цвет несколько голов с разной силой
+  palette.forEach(color => {
+    let remain = colorCounts[color];
+    if (remain <= 0) return;
+    while (remain > 0) {
+      const power = Math.min(remain, 20 + Math.floor(Math.random() * 35));
+      queue.push({ id: id++, color, count: power, max: power });
+      remain -= power;
+    }
+  });
+
+  // Перемешиваем очередь, но оставляем разнообразие
+  for (let i = queue.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [queue[i], queue[j]] = [queue[j], queue[i]];
+  }
+  return queue;
+}
+
+// ==================== ПОИСК ДОСТУПНЫХ ТОЧЕК ====================
+function getTopExposedCells(color) {
+  // Точка считается «с краю», если сверху нет живой точки (или это верхний ряд)
+  // и/или слева/справа есть пустота/край, но главное — не закрыта сверху.
+  const exposed = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const cell = grid[r][c];
+      if (!cell || !cell.alive || cell.color !== color) continue;
+      // Проверяем соседа сверху
+      const up = (r > 0) ? grid[r - 1][c] : null;
+      const upAlive = up && up.alive;
+      // А также соседей слева/справа на том же уровне (чтобы брать именно крайние)
+      const leftAlive = (c > 0 && grid[r][c - 1] && grid[r][c - 1].alive);
+      const rightAlive = (c < cols - 1 && grid[r][c + 1] && grid[r][c + 1].alive);
+
+      // Точка доступна, если сверху пусто/край, ИЛИ она сбоку от живых
+      if (!upAlive || !leftAlive || !rightAlive) {
+        exposed.push({ r, c, cell });
+      }
+    }
+  }
+  // Сортируем: сначала верхние, потом боковые
+  exposed.sort((a, b) => a.r - b.r || a.c - b.c);
+  return exposed;
+}
+
+// ==================== ОТРИСОВКА ====================
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  // Фон
+  const bg = ctx.createRadialGradient(W/2, H/2, 50, W/2, H/2, W*0.7);
+  bg.addColorStop(0, "#1d2748");
+  bg.addColorStop(1, "#0c1122");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Точки
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const cell = grid[r][c];
+      if (!cell || !cell.alive) continue;
+      ctx.beginPath();
+      ctx.arc(cell.x, cell.y, cell.r, 0, Math.PI * 2);
+      ctx.fillStyle = cell.color;
+      ctx.shadowColor = cell.color;
+      ctx.shadowBlur = 10;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  // Анимация выстрела (линии от свиньи к целям)
+  if (shootingAnimation) {
+    const pig = pigs[shootingAnimation.pigIndex];
+    const startX = pigScreenX(shootingAnimation.pigIndex);
+    const startY = H - 30;
+    shootingAnimation.targets.forEach(t => {
+      const cell = grid[t.r][t.c];
+      if (!cell) return;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(cell.x, cell.y);
+      ctx.strokeStyle = pig.color;
+      ctx.lineWidth = 4;
+      ctx.shadowColor = pig.color;
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    });
+  }
+}
+
+function pigScreenX(i) {
+  // Примерное положение активной свиньи на экране (для анимации)
+  return W / 2;
+}
+
+// ==================== ЛОГИКА ХОДА ====================
+function processTurn() {
+  if (!gameRunning) return;
+  if (activeIndex >= pigs.length) {
+    finishGame(totalAlive === 0 ? "🎉 Победа! Все точки уничтожены!" : "Очередь свиней закончилась!");
+    return;
+  }
+
+  const pig = pigs[activeIndex];
+
+  if (pig.count <= 0) {
+    activeIndex++;
+    updateQueueUI();
+    setTimeout(processTurn, 300);
+    return;
+  }
+
+  const targets = getTopExposedCells(pig.color);
+  if (targets.length === 0) {
+    // Нет доступных точек этого цвета — свинья в покое, пропускаем
+    setStatus(`🐷 Свинья (${pig.count}) ждёт: нет доступных ${colorName(pig.color)} точек.`);
+    activeIndex++;
+    updateQueueUI();
+    setTimeout(processTurn, 500);
+    return;
+  }
+
+  // Уничтожаем до pig.count точек
+  const toDestroy = targets.slice(0, pig.count);
+  shootingAnimation = { pigIndex: activeIndex, targets: toDestroy };
+  setStatus(`💥 Свинья стреляет ${pig.color} по ${toDestroy.length} точкам!`);
+
+  setTimeout(() => {
+    toDestroy.forEach(({ r, c }) => {
+      if (grid[r][c] && grid[r][c].alive) {
+        grid[r][c].alive = false;
+        totalAlive--;
+        pig.count--;
+      }
+    });
+    shootingAnimation = null;
+    updateQueueUI();
+    if (pig.count <= 0) {
+      activeIndex++;
+      updateQueueUI();
+    }
+    if (totalAlive === 0) {
+      finishGame("🎉 Победа! Все точки уничтожены!");
+    } else {
+      setTimeout(processTurn, 250);
+    }
+  }, 400);
+}
+
+function finishGame(msg) {
+  gameRunning = false;
+  setStatus(msg);
+}
+
+// ==================== UI ====================
+function colorName(c) {
+  return c;
+}
+
+function updateQueueUI() {
+  const row = document.getElementById("queueRow");
+  row.innerHTML = "";
+  const visible = pigs.slice(activeIndex, activeIndex + 4);
+  visible.forEach((pig, idx) => {
+    const card = document.createElement("div");
+    card.className = "pig-card" + (idx === 0 ? " active" : "");
+    const avatar = document.createElement("div");
+    avatar.className = "pig-avatar";
+    avatar.style.background = pig.color;
+    const stats = document.createElement("div");
+    stats.className = "pig-stats";
+    stats.innerHTML = `<b>${pig.count}</b><br><span style="opacity:.7">${idx===0?"СЕЙЧАС":"далее"}</span>`;
+    card.appendChild(avatar);
+    card.appendChild(stats);
+    row.appendChild(card);
+  });
+}
+
+function setStatus(msg) {
+  document.getElementById("statusMsg").textContent = msg;
+}
+
+// ==================== ЗАПУСК ИГРЫ ====================
+function newGame() {
+  const size = parseInt(document.getElementById("sizeSelect").value, 10);
+  const colorCount = 5 + Math.floor(Math.random() * 6); // 5–10 цветов
+  totalAlive = 0;
+  generateBoard(size, colorCount);
+  pigs = generatePigs(colorCount);
+  activeIndex = 0;
+  shootingAnimation = null;
+  gameRunning = true;
+  updateQueueUI();
+  setStatus(`Игра началась! Точек на поле: ${totalAlive}. Свиней в очереди: ${pigs.length}.`);
+  setTimeout(processTurn, 600);
+}
+
+// Цикл отрисовки
+function loop(now) {
+  lastTime = now;
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// Автозапуск
+newGame();
+</script>
+</body>
+</html>
