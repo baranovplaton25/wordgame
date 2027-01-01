@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Математика — Примеры</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(135deg, #1e1b4b 0%, #4c1d95 50%, #1e3a8a 100%);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      position: relative;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      background: rgba(15, 15, 40, 0.65);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 28px;
+      padding: 42px 48px;
+      max-width: 800px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+      max-height: 95vh;
+      overflow-y: auto;
+    }
+
+    h1 { margin: 0 0 12px; font-size: 42px; letter-spacing: 1px; }
+    .subtitle { color: #d8d8f0; font-size: 19px; margin-bottom: 16px; }
+
+    button {
+      background: linear-gradient(90deg, #ff7e5f, #feb47b);
+      border: none;
+      color: #1a1a2e;
+      font-weight: 800;
+      padding: 18px 24px;
+      border-radius: 16px;
+      cursor: pointer;
+      font-size: 22px;
+      width: 100%;
+      transition: transform 0.12s, box-shadow 0.2s;
+      box-shadow: 0 8px 20px rgba(255, 126, 95, 0.4);
+      margin-bottom: 12px;
+    }
+    button:hover { transform: translateY(-2px) scale(1.015); }
+    button:active { transform: translateY(0) scale(0.99); }
+
+    .btn-pro {
+      background: linear-gradient(90deg, #7c3aed, #ec4899);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(124, 58, 237, 0.45);
+    }
+    .btn-pro:hover { box-shadow: 0 12px 26px rgba(236, 72, 153, 0.55); }
+
+    .hidden { display: none; }
+
+    .instructions {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 18px;
+      padding: 18px 22px;
+      font-size: 18px;
+      line-height: 1.45;
+      margin-bottom: 18px;
+    }
+    .instructions p { margin: 0 0 8px; }
+
+    .player-box {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 18px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .player-box h3 {
+      margin: 0 0 10px;
+      font-size: 20px;
+      font-weight: 700;
+      color: #d8d8f0;
+    }
+    .saved-players {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 12px;
+      min-height: 42px;
+    }
+    .player-chip {
+      background: rgba(91, 141, 239, 0.35);
+      border: 2px solid rgba(140, 188, 255, 0.7);
+      color: #eaf2ff;
+      border-radius: 14px;
+      padding: 10px 18px;
+      font-size: 19px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      width: auto;
+      box-shadow: none;
+      margin-bottom: 0;
+    }
+    .player-chip:hover {
+      background: rgba(91, 141, 239, 0.55);
+      transform: translateY(-2px);
+    }
+    .player-chip.selected {
+      background: #ffd93d;
+      color: #2b2100;
+      border-color: #e6be00;
+      box-shadow: 0 0 18px rgba(255, 217, 61, 0.6);
+    }
+    .new-name-row {
+      display: flex;
+      gap: 10px;
+    }
+    .new-name-row input {
+      flex: 1;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 20px;
+      outline: none;
+    }
+    .new-name-row input:focus { border-color: #feb47b; background: rgba(255, 255, 255, 0.18); }
+
+    .mode-box h3 {
+      margin: 0 0 10px;
+      font-size: 20px;
+      font-weight: 700;
+      color: #d8d8f0;
+    }
+
+    .example {
+      font-size: 54px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      margin: 10px 0 20px;
+      line-height: 1.2;
+    }
+
+    .answer-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    input[type="number"] {
+      width: 220px;
+      padding: 16px;
+      border-radius: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 32px;
+      text-align: center;
+      outline: none;
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      appearance: none;
+      margin: 0;
+    }
+    input[type="number"]:focus { border-color: #feb47b; background: rgba(255, 255, 255, 0.18); }
+
+    .timer-bar {
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.15);
+      overflow: hidden;
+      margin: 18px 0 8px;
+    }
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #34d399, #feb47b);
+      transition: width 0.1s linear;
+      border-radius: 999px;
+    }
+
+    .progress-text {
+      font-size: 20px;
+      color: #d8d8f0;
+      margin-bottom: 8px;
+    }
+
+    .feedback {
+      min-height: 64px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      font-weight: 800;
+      margin-top: 12px;
+      transition: background 0.15s, transform 0.15s;
+      opacity: 0;
+      transform: scale(0.95);
+    }
+    .feedback.show { opacity: 1; transform: scale(1); }
+    .feedback.correct { background: rgba(0, 200, 83, 0.35); border: 2px solid #00c853; }
+    .feedback.wrong { background: rgba(255, 60, 60, 0.35); border: 2px solid #ff3b3b; }
+    .feedback.timeout { background: rgba(255, 180, 0, 0.35); border: 2px solid #ffb400; }
+
+    .final-result {
+      font-size: 32px;
+      font-weight: 800;
+      margin: 14px 0;
+      color: #ffd93d;
+    }
+
+    .leaderboard {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 18px;
+      padding: 16px 20px;
+      margin: 18px 0;
+    }
+    .leaderboard h3 {
+      margin: 0 0 12px;
+      text-align: center;
+      font-size: 22px;
+      color: #ffd93d;
+    }
+    .leaderboard ol {
+      margin: 0;
+      padding-left: 24px;
+      font-size: 20px;
+    }
+    .leaderboard li {
+      margin-bottom: 8px;
+    }
+    .leaderboard li.you {
+      color: #ffd93d;
+      font-weight: 800;
+    }
+
+    .back-link {
+      position: fixed; bottom: 20px; left: 20px; z-index: 10;
+      background: rgba(15, 15, 40, 0.7);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      color: #fff; border-radius: 16px; padding: 12px 18px;
+      font-size: 18px; font-weight: 700; text-decoration: none;
+      transition: all 0.2s;
+    }
+    .back-link:hover { background: rgba(40, 40, 90, 0.8); transform: translateY(-2px); }
+
+    @media (max-width: 600px) {
+      .card { padding: 26px 18px; }
+      h1 { font-size: 30px; }
+      .example { font-size: 36px; }
+      .new-name-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+  <a href="/" class="back-link">← В меню</a>
+
+  <div class="card">
+
+    <!-- Скрытый заголовок PRO-режима -->
+    <div id="proHeader" class="hidden">
+      <h1>Докажи, что ты PRO</h1>
+      <div class="subtitle">Подставь значение Х, вычисли и введи ответ!</div>
+      <div class="subtitle">У тебя будет 1 минута на каждый пример!</div>
+    </div>
+
+    <!-- Стартовый экран -->
+    <div id="stepStart">
+      <h1>➕➖ Примеры</h1>
+      <div class="subtitle">Выбери игрока и режим!</div>
+
+      <!-- Выбор/ввод имени -->
+      <div class="player-box">
+        <h3>👤 Игрок</h3>
+        <div class="saved-players" id="savedPlayers"></div>
+        <div class="new-name-row">
+          <input type="text" id="newNameInput" placeholder="Новое имя..." maxlength="20" />
+        </div>
+      </div>
+
+      <!-- Выбор режима -->
+      <div class="mode-box">
+        <h3>🎮 Режим</h3>
+        <button type="button" id="startEasyBtn">🎒 Игра для школьников начальных классов</button>
+        <button type="button" id="startProBtn" class="btn-pro">🔥 Игра для крутых PRO!</button>
+      </div>
+
+      <div class="instructions">
+        <p><b>Школьники:</b> 10 примеров на сложение и вычитание (1–20), 5 секунд на пример.</p>
+        <p><b>PRO:</b> 10 заданий с линейными многочленами (5x + 10 при x = 3), 1 минута на пример.</p>
+      </div>
+    </div>
+
+    <!-- Игровой экран -->
+    <div id="stepGame" class="hidden">
+      <div class="progress-text">Задание <b id="progressNum">1</b> из 10</div>
+      <div class="example" id="exampleText">7 + 9</div>
+      <div class="answer-row">
+        <input type="number" id="answerInput" placeholder="?" autocomplete="off" />
+      </div>
+      <div class="timer-bar">
+        <div class="timer-fill" id="timerFill"></div>
+      </div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+
+    <!-- Финальный экран -->
+    <div id="stepResult" class="hidden">
+      <div class="final-result" id="finalText">Вы ответили правильно на 0 вопросов из 10</div>
+      <div class="final-result" id="placeText"></div>
+
+      <div class="leaderboard">
+        <h3>🏆 Таблица чемпионов (Топ-5)</h3>
+        <ol id="leaderboardList"></ol>
+      </div>
+
+      <button type="button" onclick="location.reload()">Сыграть ещё раз</button>
+    </div>
+  </div>
+
+  <script>
+    // ==================== АУДИО ЯДРО ====================
+    let audioCtx = null;
+    let masterGain = null;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 1.0;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    ["pointerdown", "mousedown", "keydown", "touchstart"].forEach(evt => {
+      window.addEventListener(evt, unlockAudio, { passive: true });
+    });
+
+    function playTone(freq, duration, type = "sine", volume = 0.22, delay = 0) {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function soundClick() { playTone(660, 0.07, "triangle", 0.2); }
+    function soundCorrect() {
+      playTone(523, 0.1, "sine", 0.22);
+      playTone(659, 0.12, "sine", 0.22, 0.08);
+      playTone(784, 0.16, "sine", 0.22, 0.17);
+    }
+    function soundWrong() {
+      playTone(220, 0.14, "square", 0.2);
+      playTone(180, 0.18, "square", 0.2, 0.12);
+    }
+    function soundTimeout() {
+      playTone(330, 0.16, "sawtooth", 0.2);
+      playTone(220, 0.22, "sawtooth", 0.2, 0.14);
+    }
+    function soundFanfare() {
+      const notes = [
+        { f: 523, t: 0.00, d: 0.14 },
+        { f: 659, t: 0.13, d: 0.14 },
+        { f: 784, t: 0.26, d: 0.14 },
+        { f: 1047, t: 0.39, d: 0.25 },
+        { f: 784, t: 0.68, d: 0.12 },
+        { f: 1047, t: 0.81, d: 0.45 },
+      ];
+      notes.forEach(n => playTone(n.f, n.d, "triangle", 0.25, n.t));
+    }
+
+    // ==================== МУЗЫКА ====================
+    const GYM_BPM = 128;
+    const STEP_SEC = 60 / GYM_BPM / 4;
+    let gymTimer = null;
+    let gymOn = false;
+    let gymStep = 0;
+
+    const GYM_CHORDS = [
+      { root: 55.00, chord: [220.00, 261.63, 329.63] },
+      { root: 43.65, chord: [174.61, 220.00, 261.63] },
+      { root: 65.41, chord: [261.63, 329.63, 392.00] },
+      { root: 49.00, chord: [196.00, 246.94, 293.66] },
+    ];
+
+    function bassNote(freq, duration = 0.11) {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      const f = audioCtx.createBiquadFilter();
+      f.type = "lowpass"; f.frequency.value = 600;
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.14, now + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(f); f.connect(g); g.connect(masterGain);
+      osc.start(now); osc.stop(now + duration + 0.02);
+    }
+
+    function stabChord(freqs, duration = 0.18, vol = 0.045) {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      freqs.forEach(freq => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(freq, now);
+        const filt = audioCtx.createBiquadFilter();
+        filt.type = "lowpass";
+        filt.frequency.value = 1400;
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(vol, now + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(filt); filt.connect(g); g.connect(masterGain);
+        osc.start(now); osc.stop(now + duration + 0.02);
+      });
+    }
+
+    function leadPluck(freq, vol = 0.05) {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(freq, now);
+      const filt = audioCtx.createBiquadFilter();
+      filt.type = "lowpass";
+      filt.frequency.setValueAtTime(2200, now);
+      filt.frequency.exponentialRampToValueAtTime(600, now + 0.15);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(vol, now + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      osc.connect(filt); filt.connect(g); g.connect(masterGain);
+      osc.start(now); osc.stop(now + 0.18);
+    }
+
+    function gymStepPlay() {
+      if (!gymOn) return;
+      const step = gymStep % 16;
+      const bar = Math.floor(gymStep / 16) % 4;
+      const c = GYM_CHORDS[bar];
+
+      if (step % 2 === 0) {
+        const pattern = [c.root, c.root, c.root * 1.5, c.root, c.root, c.root * 2, c.root * 1.5, c.root];
+        bassNote(pattern[(step / 2) % 8], 0.1);
+      }
+      if (step === 0) stabChord(c.chord, 0.22, 0.05);
+      if (step === 8) stabChord(c.chord, 0.12, 0.035);
+
+      const leadNotes = [880, 784, 659, 587, 880, 1047, 880, 784];
+      if (step % 4 === 1) leadPluck(leadNotes[(gymStep / 4) % 8 | 0], 0.045);
+      if (step === 14) leadPluck(1047, 0.05);
+
+      gymStep++;
+    }
+
+    function startGymMusic() {
+      unlockAudio();
+      if (!audioCtx || gymOn) return;
+      gymOn = true;
+      gymStep = 0;
+      gymStepPlay();
+      gymTimer = setInterval(gymStepPlay, STEP_SEC * 1000);
+    }
+
+    function stopGymMusic() {
+      gymOn = false;
+      if (gymTimer) { clearInterval(gymTimer); gymTimer = null; }
+    }
+
+    // ==================== РЕЙТИНГ И ИГРОКИ (localStorage) ====================
+    const STORAGE_PLAYERS = "mathGamePlayers";
+    const STORAGE_RATINGS = "mathGameRatings";
+
+    function getSavedPlayers() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_PLAYERS) || "[]");
+      } catch { return []; }
+    }
+    function savePlayers(list) {
+      localStorage.setItem(STORAGE_PLAYERS, JSON.stringify(list));
+    }
+
+    function getRatings() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_RATINGS) || "{}");
+      } catch { return {}; }
+    }
+    function saveRatings(obj) {
+      localStorage.setItem(STORAGE_RATINGS, JSON.stringify(obj));
+    }
+
+    let selectedPlayer = null;
+
+    function renderSavedPlayers() {
+      const container = document.getElementById("savedPlayers");
+      container.innerHTML = "";
+      const list = getSavedPlayers();
+      if (list.length === 0) {
+        container.innerHTML = '<span style="opacity:0.6;font-size:16px;">Пока нет сохранённых игроков</span>';
+        return;
+      }
+      list.forEach(name => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "player-chip" + (selectedPlayer === name ? " selected" : "");
+        btn.textContent = name;
+        btn.addEventListener("click", () => {
+          soundClick();
+          selectedPlayer = name;
+          document.getElementById("newNameInput").value = "";
+          renderSavedPlayers();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    // Обновить рейтинг и вернуть место текущего игрока
+    function updateRating(name, correct, total) {
+      const ratings = getRatings();
+      const prev = ratings[name];
+      // Сохраняем только лучший результат (больше правильных, при равенстве — лучше)
+      if (!prev || correct > prev.correct) {
+        ratings[name] = { correct: correct, total: total };
+      }
+      saveRatings(ratings);
+
+      // Сортируем: больше правильных — выше
+      const sorted = Object.entries(ratings)
+        .map(([n, v]) => ({ name: n, correct: v.correct, total: v.total }))
+        .sort((a, b) => b.correct - a.correct);
+
+      const top5 = sorted.slice(0, 5);
+      const place = sorted.findIndex(x => x.name === name) + 1;
+      return { top5, place };
+    }
+
+    function renderLeaderboard(top5, currentName) {
+      const ol = document.getElementById("leaderboardList");
+      ol.innerHTML = "";
+      top5.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = `${item.name} — ${item.correct} из ${item.total}`;
+        if (item.name === currentName) li.classList.add("you");
+        ol.appendChild(li);
+      });
+    }
+
+    // ==================== ЛОГИКА ИГРЫ ====================
+    const TOTAL_QUESTIONS = 10;
+    const MODE_EASY = "easy";
+    const MODE_PRO = "pro";
+
+    let mode = MODE_EASY;
+    let timePerQuestion = 5;
+    let playerName = "";
+
+    let currentQuestion = 0;
+    let correctCount = 0;
+    let currentAnswer = null;
+    let questionTimeout = null;
+    let timerInterval = null;
+    let isTransitioning = false;
+
+    const els = {
+      proHeader: document.getElementById("proHeader"),
+      stepStart: document.getElementById("stepStart"),
+      stepGame: document.getElementById("stepGame"),
+      stepResult: document.getElementById("stepResult"),
+      progressNum: document.getElementById("progressNum"),
+      exampleText: document.getElementById("exampleText"),
+      answerInput: document.getElementById("answerInput"),
+      timerFill: document.getElementById("timerFill"),
+      feedback: document.getElementById("feedback"),
+      finalText: document.getElementById("finalText"),
+      placeText: document.getElementById("placeText"),
+      newNameInput: document.getElementById("newNameInput"),
+    };
+
+    // Выбор режима
+    document.getElementById("startEasyBtn").addEventListener("click", () => {
+      if (!resolvePlayerName()) return;
+      unlockAudio();
+      soundClick();
+      mode = MODE_EASY;
+      timePerQuestion = 5;
+      els.proHeader.classList.add("hidden");
+      startGame();
+    });
+
+    document.getElementById("startProBtn").addEventListener("click", () => {
+      if (!resolvePlayerName()) return;
+      unlockAudio();
+      soundClick();
+      mode = MODE_PRO;
+      timePerQuestion = 60;
+      els.proHeader.classList.remove("hidden");
+      startGame();
+    });
+
+    // Определяем имя игрока: либо выбранный чип, либо из поля ввода
+    function resolvePlayerName() {
+      const typed = els.newNameInput.value.trim();
+      if (typed) {
+        playerName = typed;
+      } else if (selectedPlayer) {
+        playerName = selectedPlayer;
+      } else {
+        alert("Выбери существующего игрока или введи новое имя!");
+        return false;
+      }
+      // Сохраняем имя в список игроков (если новое)
+      const list = getSavedPlayers();
+      if (!list.includes(playerName)) {
+        list.push(playerName);
+        savePlayers(list);
+      }
+      return true;
+    }
+
+    function startGame() {
+      els.stepStart.classList.add("hidden");
+      els.stepGame.classList.remove("hidden");
+      currentQuestion = 0;
+      correctCount = 0;
+      startGymMusic();
+      nextQuestion();
+    }
+
+    function generateEasyExample() {
+      const useSubtraction = Math.random() < 0.5;
+      if (!useSubtraction) {
+        const a = Math.floor(Math.random() * 20) + 1;
+        const b = Math.floor(Math.random() * 20) + 1;
+        return { text: `${a} + ${b}`, answer: a + b };
+      } else {
+        let a = Math.floor(Math.random() * 20) + 1;
+        let b = Math.floor(Math.random() * 20) + 1;
+        if (b > a) [a, b] = [b, a];
+        return { text: `${a} − ${b}`, answer: a - b };
+      }
+    }
+
+    function generateProExample() {
+      const a = (Math.floor(Math.random() * 9) + 2) * (Math.random() < 0.5 ? 1 : -1);
+      const b = Math.floor(Math.random() * 21) - 10;
+      const x = Math.floor(Math.random() * 10) + 1;
+      const sign = b >= 0 ? "+" : "−";
+      const bAbs = Math.abs(b);
+      const expr = `${a}x ${sign} ${bAbs}`;
+      const answer = a * x + b;
+      return { text: `${expr}<br>при x = ${x}`, answer: answer };
+    }
+
+    function stopTimers() {
+      if (questionTimeout) { clearTimeout(questionTimeout); questionTimeout = null; }
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    }
+
+    function startTimerVisual() {
+      els.timerFill.style.width = "100%";
+      els.timerFill.style.background = "linear-gradient(90deg, #34d399, #feb47b)";
+      const start = performance.now();
+      timerInterval = setInterval(() => {
+        const elapsed = (performance.now() - start) / 1000;
+        const remaining = Math.max(0, timePerQuestion - elapsed);
+        const pct = (remaining / timePerQuestion) * 100;
+        els.timerFill.style.width = pct + "%";
+        if (remaining <= Math.max(1.5, timePerQuestion * 0.15)) {
+          els.timerFill.style.background = "linear-gradient(90deg, #ff3b3b, #ff7e5f)";
+        }
+      }, 100);
+      questionTimeout = setTimeout(() => {
+        stopTimers();
+        handleAnswer(null, true);
+      }, timePerQuestion * 1000);
+    }
+
+    function nextQuestion() {
+      if (currentQuestion >= TOTAL_QUESTIONS) { finishGame(); return; }
+      currentQuestion++;
+      els.progressNum.textContent = currentQuestion;
+      els.feedback.className = "feedback";
+      els.feedback.textContent = "";
+      els.answerInput.value = "";
+      els.answerInput.disabled = false;
+      els.answerInput.focus();
+
+      const ex = (mode === MODE_PRO) ? generateProExample() : generateEasyExample();
+      els.exampleText.innerHTML = ex.text;
+      currentAnswer = ex.answer;
+      isTransitioning = false;
+      startTimerVisual();
+    }
+
+    function showFeedback(type, text) {
+      els.feedback.className = "feedback show " + type;
+      els.feedback.textContent = text;
+    }
+
+    function handleAnswer(value, isTimeout = false) {
+      if (isTransitioning) return;
+      isTransitioning = true;
+      stopTimers();
+      els.answerInput.disabled = true;
+
+      let isCorrect = false;
+      if (!isTimeout && value !== null && value !== "" && !isNaN(Number(value))) {
+        isCorrect = Number(value) === currentAnswer;
+      }
+
+      if (isTimeout) {
+        showFeedback("timeout", "⏰ Время вышло!");
+        soundTimeout();
+      } else if (isCorrect) {
+        correctCount++;
+        showFeedback("correct", "✅ Правильно!");
+        soundCorrect();
+      } else {
+        showFeedback("wrong", "❌ Неправильно!");
+        soundWrong();
+      }
+
+      setTimeout(() => {
+        if (currentQuestion < TOTAL_QUESTIONS) nextQuestion();
+        else finishGame();
+      }, 500);
+    }
+
+    function finishGame() {
+      stopTimers();
+      stopGymMusic();
+      els.stepGame.classList.add("hidden");
+      els.stepResult.classList.remove("hidden");
+
+      els.finalText.textContent = `${playerName}, вы ответили правильно на ${correctCount} вопросов из ${TOTAL_QUESTIONS}`;
+
+      const { top5, place } = updateRating(playerName, correctCount, TOTAL_QUESTIONS);
+      renderLeaderboard(top5, playerName);
+
+      if (place === 1) els.placeText.textContent = "🏆 Место в рейтинге: #1 — Чемпион!";
+      else if (place <= 5) els.placeText.textContent = `🏅 Место в рейтинге: #${place}`;
+      else els.placeText.textContent = `Место в рейтинге: #${place} (вне топ-5)`;
+
+      soundFanfare();
+    }
+
+    els.answerInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (isTransitioning) return;
+        handleAnswer(els.answerInput.value, false);
+      }
+    });
+
+    window.addEventListener("beforeunload", stopGymMusic);
+
+    // ==================== ИНИЦИАЛИЗАЦИЯ ====================
+    renderSavedPlayers();
+  </script>
+</body>
+</html>

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Мини-игры</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(135deg, #1e1b4b 0%, #4c1d95 50%, #1e3a8a 100%);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 30px 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Фоновые летающие буквы */
+    .bg-letters { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+    .bg-letter {
+      position: absolute; bottom: -15vh; color: rgba(255, 255, 255, 0.14);
+      font-weight: 700; user-select: none; will-change: transform, opacity;
+      animation: floatUp linear infinite;
+    }
+    @keyframes floatUp {
+      0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { transform: translate3d(var(--drift, 40px), -130vh, 0) rotate(var(--rot, 20deg)); opacity: 0; }
+    }
+
+    .menu-card {
+      position: relative;
+      z-index: 1;
+      background: rgba(15, 15, 40, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 28px;
+      padding: 48px 56px;
+      max-width: 1100px;
+      width: 100%;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+    }
+
+    h1 {
+      text-align: center;
+      margin: 0 0 10px;
+      font-size: 48px;
+      letter-spacing: 1px;
+    }
+    .subtitle {
+      text-align: center;
+      color: #d8d8f0;
+      margin-bottom: 36px;
+      font-size: 20px;
+    }
+
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    .game-tile {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-decoration: none;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.10);
+      border: 2px solid rgba(255, 255, 255, 0.20);
+      border-radius: 20px;
+      padding: 24px;
+      min-height: 180px;
+      transition: transform 0.15s, background 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+    .game-tile:hover {
+      transform: translateY(-4px);
+      background: rgba(255, 255, 255, 0.18);
+      border-color: #feb47b;
+      box-shadow: 0 14px 34px rgba(254, 180, 123, 0.35);
+    }
+    .game-tile .icon { font-size: 42px; margin-bottom: 8px; }
+    .game-tile .title { font-size: 24px; font-weight: 800; margin-bottom: 6px; }
+    .game-tile .desc { font-size: 16px; color: #d8d8f0; line-height: 1.35; }
+    .game-tile .play-hint {
+      margin-top: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffd93d;
+    }
+
+    /* Заглушка для будущих игр */
+    .game-tile.disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .footer-note {
+      text-align: center;
+      margin-top: 28px;
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    @media (max-width: 700px) {
+      .menu-card { padding: 30px 22px; }
+      h1 { font-size: 34px; }
+      .games-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-letters" id="bgLetters"></div>
+
+  <div class="menu-card">
+    <h1>🎮 Мини-игры</h1>
+    <div class="subtitle">Выбери игру и играй прямо в браузере</div>
+
+    <div class="games-grid">
+      <!-- Игра 1: Слова -->
+      <a class="game-tile" href="/wordgame">
+        <div>
+          <div class="icon">📝</div>
+          <div class="title">Игра в слова</div>
+          <div class="desc">Составляйте слова из букв исходного слова. Таймер, очки, корона победителя.</div>
+        </div>
+        <div class="play-hint">▶ Играть</div>
+      </a>
+
+      <!-- Игра 2: Реакция -->
+      <a class="game-tile" href="/reaction">
+        <div>
+          <div class="icon">⚡</div>
+          <div class="title">Тест на реакцию</div>
+          <div class="desc">Нажми как можно быстрее, когда экран станет зелёным!</div>
+        </div>
+        <div class="play-hint">▶ Играть</div>
+      </a>
+
+      <!-- Игра 3: Примеры -->
+      <a class="game-tile" href="/math">
+        <div>
+          <div class="icon">➕</div>
+          <div class="title">Примеры</div>
+          <div class="desc">10 примеров на сложение и вычитание для школьников и крутых PRO!</div>
+        </div>
+        <div class="play-hint">▶ Играть</div>
+      </a>
+
+      <!-- Игра 4: Динозавр -->
+      <a class="game-tile" href="/dino">
+        <div>
+          <div class="icon">🦖</div>
+          <div class="title">Динозавр в прерии</div>
+          <div class="desc">Перепрыгивай препятствия пробелом и набери 100 очков!</div>
+        </div>
+        <div class="play-hint">▶ Играть</div>
+      </a>
+
+      <!-- Игра 5: Босс -->
+      <a class="game-tile" href="/boss">
+        <div>
+          <div class="icon">👹</div>
+          <div class="title">Битва с Боссом</div>
+          <div class="desc">2D-платформер: уворачивайся от лазеров, прыгай боссу на голову!</div>
+        </div>
+        <div class="play-hint">▶ Играть</div>
+      </a>
+
+      <!-- Заглушка для будущих игр -->
+      <div class="game-tile disabled">
+        <div>
+          <div class="icon">➕</div>
+          <div class="title">Скоро ещё...</div>
+          <div class="desc">Новые мини-игры уже в разработке.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-note">Сделано с ❤️ на Flask + Web Audio</div>
+  </div>
+
+  <script>
+    const ALPHABET = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ";
+    const bg = document.getElementById("bgLetters");
+    for (let i = 0; i < 24; i++) {
+      const span = document.createElement("span");
+      span.className = "bg-letter";
+      span.textContent = ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+      const size = 40 + Math.random() * 100;
+      const left = Math.random() * 100;
+      const duration = 18 + Math.random() * 22;
+      const delay = -Math.random() * 40;
+      const drift = (Math.random() - 0.5) * 200;
+      const rot = (Math.random() - 0.5) * 80;
+      span.style.fontSize = size + "px";
+      span.style.left = left + "%";
+      span.style.animationDuration = duration + "s";
+      span.style.animationDelay = delay + "s";
+      span.style.setProperty("--drift", drift + "px");
+      span.style.setProperty("--rot", rot + "deg");
+      bg.appendChild(span);
+    }
+  </script>
+</body>
+</html>

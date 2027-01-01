@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Битва с Боссом</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(135deg, #12061f 0%, #2b0b3a 50%, #0a0f2e 100%);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      overflow-x: hidden;
+      position: relative;
+      user-select: none;
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      background: rgba(12, 8, 30, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 28px;
+      padding: 30px 34px;
+      max-width: 1240px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
+    }
+
+    h1 { margin: 0 0 8px; font-size: 42px; letter-spacing: 1px; }
+    .subtitle { color: #c7b8e8; font-size: 18px; margin-bottom: 16px; }
+
+    .boss-hud {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 12px;
+      font-weight: 800;
+      font-size: 20px;
+    }
+    .boss-bar {
+      flex: 1;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .boss-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ff3b3b, #ff7e5f);
+      transition: width 0.15s;
+    }
+
+    .game-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      background: #0d0a22;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: radial-gradient(circle at 50% 20%, #3a1257 0%, #1a0b33 60%, #0a0720 100%);
+    }
+
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 10px 0 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .hearts { color: #ff5a7a; font-size: 28px; letter-spacing: 2px; }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 5, 22, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 24px;
+      text-align: center;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h2 { margin: 0; font-size: 44px; }
+    .overlay p { margin: 0; font-size: 19px; color: #d8ccf2; max-width: 680px; }
+
+    .diff-buttons {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 10px;
+    }
+
+    button {
+      background: linear-gradient(90deg, #ff7e5f, #feb47b);
+      border: none;
+      color: #1a1a2e;
+      font-weight: 800;
+      padding: 16px 28px;
+      border-radius: 16px;
+      cursor: pointer;
+      font-size: 22px;
+      transition: transform 0.12s, box-shadow 0.2s;
+      box-shadow: 0 8px 20px rgba(255, 126, 95, 0.4);
+    }
+    button:hover { transform: translateY(-2px) scale(1.02); }
+    button:active { transform: translateY(0) scale(0.99); }
+
+    .btn-easy { background: linear-gradient(90deg, #34d399, #6ee7b7); color: #063b2a; }
+    .btn-medium { background: linear-gradient(90deg, #fbbf24, #fde68a); color: #3b2a00; }
+    .btn-hard { background: linear-gradient(90deg, #ef4444, #f87171); color: #3b0000; }
+    .btn-hardcore { background: linear-gradient(90deg, #7c3aed, #ec4899); color: #fff; }
+
+    .mobile-controls {
+      display: none;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 12px;
+    }
+    .mobile-controls button {
+      width: 72px; height: 60px; padding: 0; font-size: 24px;
+      background: rgba(255, 255, 255, 0.18); color: #fff; box-shadow: none;
+    }
+
+    .controls-hint {
+      margin-top: 12px;
+      font-size: 16px;
+      color: #c7b8e8;
+    }
+
+    .back-link {
+      position: fixed; bottom: 20px; left: 20px; z-index: 10;
+      background: rgba(15, 15, 40, 0.7);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      color: #fff; border-radius: 16px; padding: 12px 18px;
+      font-size: 18px; font-weight: 700; text-decoration: none;
+      transition: all 0.2s;
+    }
+    .back-link:hover { background: rgba(40, 40, 90, 0.8); transform: translateY(-2px); }
+
+    @media (max-width: 700px) {
+      .card { padding: 18px 14px; }
+      h1 { font-size: 28px; }
+      .mobile-controls { display: flex; }
+      .controls-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <a href="/" class="back-link">← В меню</a>
+
+  <div class="card">
+    <h1>👹 Битва с Боссом</h1>
+    <div class="subtitle">Прыгай боссу на голову, уворачивайся от лазеров и фаерболов!</div>
+
+    <div class="boss-hud">
+      <span>👹 Босс</span>
+      <div class="boss-bar"><div class="boss-bar-fill" id="bossBarFill"></div></div>
+    </div>
+
+    <div class="game-wrap">
+      <canvas id="gameCanvas" width="1100" height="600"></canvas>
+
+      <div class="overlay" id="overlay">
+        <h2 id="overlayTitle">Выбери сложность</h2>
+        <p id="overlayText">A/D — бег, W — вверх, S — вниз/спуск с платформы, Пробел — прыжок (x2), F — рывок (можно вверх/вниз с W/S).</p>
+        <div class="diff-buttons">
+          <button class="btn-easy" id="btnEasy">Простой</button>
+          <button class="btn-medium" id="btnMedium">Средний</button>
+          <button class="btn-hard" id="btnHard">Сложный</button>
+          <button class="btn-hardcore" id="btnHardcore">Хардкор 💀</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-row">
+      <div class="hearts" id="heartsText">❤️❤️❤️</div>
+      <div id="stateText">Сложность: —</div>
+    </div>
+
+    <div class="controls-hint">A/D — бег | W — вверх | S — вниз/спуск | Пробел — прыжок (x2) | F — рывок (W/S + F — вверх/вниз)</div>
+
+    <div class="mobile-controls">
+      <button type="button" onpointerdown="press('left')" onpointerup="release('left')">◀</button>
+      <button type="button" onpointerdown="press('right')" onpointerup="release('right')">▶</button>
+      <button type="button" onpointerdown="press('up')" onpointerup="release('up')">⤒</button>
+      <button type="button" onpointerdown="press('down')" onpointerup="release('down')">⤓</button>
+      <button type="button" onpointerdown="doDash()">⚡</button>
+    </div>
+  </div>
+
+  <script>
+    // ==================== АУДИО ====================
+    let audioCtx = null;
+    let masterGain = null;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 1.0;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    ["pointerdown", "mousedown", "keydown", "touchstart"].forEach(evt => {
+      window.addEventListener(evt, unlockAudio, { passive: true });
+    });
+
+    function playTone(freq, duration, type = "sine", volume = 0.22, delay = 0) {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function soundJump() { playTone(420, 0.07, "triangle", 0.18); playTone(640, 0.1, "triangle", 0.18, 0.06); }
+    function soundDoubleJump() { playTone(560, 0.07, "triangle", 0.18); playTone(820, 0.1, "triangle", 0.18, 0.06); }
+    function soundDash() { playTone(900, 0.08, "square", 0.16); playTone(1300, 0.1, "square", 0.14, 0.06); }
+    function soundHitBoss() { playTone(180, 0.12, "sawtooth", 0.22); playTone(120, 0.16, "sawtooth", 0.22, 0.08); }
+    function soundHurt() { playTone(250, 0.15, "square", 0.2); playTone(150, 0.2, "square", 0.2, 0.12); }
+    function soundLaserCharge() { playTone(300, 0.15, "sine", 0.12); }
+    function soundLaserFire() { playTone(1400, 0.12, "sawtooth", 0.16); playTone(900, 0.15, "sawtooth", 0.14, 0.08); }
+    function soundBallLaunch() { playTone(500, 0.09, "sawtooth", 0.16); playTone(350, 0.12, "sawtooth", 0.14, 0.06); }
+    function soundWin() {
+      [523, 659, 784, 1047, 1319].forEach((f, i) => playTone(f, 0.16, "triangle", 0.25, i * 0.12));
+    }
+    function soundLose() {
+      [392, 330, 262, 196, 147].forEach((f, i) => playTone(f, 0.28, "sawtooth", 0.2, i * 0.18));
+    }
+
+    // ==================== КАНВАС И КОНСТАНТЫ ====================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+    const GROUND_Y = H - 60;
+
+    const platforms = [
+      { x: 80, y: GROUND_Y - 185, w: 270, h: 20 },
+      { x: W - 350, y: GROUND_Y - 185, w: 270, h: 20 },
+    ];
+
+    const bossBarFill = document.getElementById("bossBarFill");
+    const heartsText = document.getElementById("heartsText");
+    const stateText = document.getElementById("stateText");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayText = document.getElementById("overlayText");
+
+    // ==================== СЛОЖНОСТИ ====================
+    let difficulty = "medium";
+    const DIFFS = {
+      easy:     { bossHp: 80,  lives: 3, laserWarn: 1.3,  laserCooldown: 2.6,  ballSpeed: 240, ballWarn: 0.9,  ballCooldown: 3.2, sideWarn: 2.4,  sideCooldown: 5.0 },
+      medium:   { bossHp: 120, lives: 3, laserWarn: 0.9,  laserCooldown: 2.0,  ballSpeed: 300, ballWarn: 0.7,  ballCooldown: 2.6, sideWarn: 1.8,  sideCooldown: 4.0 },
+      hard:     { bossHp: 160, lives: 3, laserWarn: 0.55, laserCooldown: 1.4,  ballSpeed: 360, ballWarn: 0.55, ballCooldown: 2.0, sideWarn: 1.25, sideCooldown: 3.2 },
+      hardcore: { bossHp: 200, lives: 1, laserWarn: 0.38, laserCooldown: 0.95, ballSpeed: 430, ballWarn: 0.4,  ballCooldown: 1.5, sideWarn: 0.9,  sideCooldown: 2.3 },
+    };
+
+    let bossMaxHp = 120;
+    let bossHp = 120;
+    let bossInvuln = 0;
+
+    let state = "idle";
+    let lives = 3;
+    let playerInvuln = 0;
+
+    const boss = {
+      x: W / 2,
+      y: GROUND_Y - 210,
+      w: 105,
+      h: 130,
+      bob: 0,
+    };
+
+    const player = {
+      x: 0,
+      y: GROUND_Y - 64,
+      w: 40,
+      h: 64,
+      vx: 0,
+      vy: 0,
+      speed: 360,
+      jumpForce: -700,
+      gravity: 1800,
+      onGround: true,
+      standingOn: null,
+      facing: 1,
+      dashCooldown: 0,
+      dashTime: 0,
+      dashDx: 0,
+      dashDy: 0,
+      dashSpeed: 1050,
+      dashInvuln: 0,
+      jumpsLeft: 2,
+      maxJumps: 2,
+    };
+
+    let lasers = [];
+    let sideLasers = [];
+    let balls = [];
+    let ballWarns = [];
+    let particles = [];
+
+    let laserTimer = 0;
+    let ballTimer = 0;
+    let sideTimer = 0;
+
+    const keys = { left: false, right: false, up: false, down: false };
+
+    // ==================== УПРАВЛЕНИЕ ====================
+    function press(dir) { keys[dir] = true; }
+    function release(dir) { keys[dir] = false; }
+
+    function doJump() {
+      if (state !== "playing") return;
+      if (player.onGround) {
+        player.vy = player.jumpForce;
+        player.onGround = false;
+        player.standingOn = null;
+        player.jumpsLeft = player.maxJumps - 1;
+        soundJump();
+      } else if (player.jumpsLeft > 0) {
+        player.vy = player.jumpForce * 0.9;
+        player.jumpsLeft -= 1;
+        soundDoubleJump();
+        particles.push({
+          x: player.x + player.w / 2,
+          y: player.y + player.h,
+          vx: 0,
+          vy: 120,
+          r: 6,
+          life: 0.25,
+          color: "rgba(255,255,255,0.8)",
+        });
+      }
+    }
+
+    function doDash() {
+      if (state !== "playing") return;
+      if (player.dashCooldown > 0) return;
+
+      let dx = 0, dy = 0;
+      if (keys.left) dx -= 1;
+      if (keys.right) dx += 1;
+      if (keys.up) dy -= 1;
+      if (keys.down) dy += 1;
+
+      if (dx === 0 && dy === 0) {
+        dx = player.facing;
+        dy = 0;
+      }
+
+      const len = Math.hypot(dx, dy) || 1;
+      player.dashDx = dx / len;
+      player.dashDy = dy / len;
+
+      player.dashTime = 0.16;
+      player.dashInvuln = 0.22;
+      player.dashCooldown = 0.9;
+      player.vy = 0;
+      soundDash();
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (["KeyA", "ArrowLeft"].includes(e.code)) { keys.left = true; e.preventDefault(); }
+      if (["KeyD", "ArrowRight"].includes(e.code)) { keys.right = true; e.preventDefault(); }
+      if (["KeyW", "ArrowUp"].includes(e.code)) { keys.up = true; e.preventDefault(); }
+      if (["KeyS", "ArrowDown"].includes(e.code)) { keys.down = true; e.preventDefault(); }
+      if (e.code === "Space") { e.preventDefault(); doJump(); }
+      if (e.code === "KeyF") { e.preventDefault(); doDash(); }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (["KeyA", "ArrowLeft"].includes(e.code)) keys.left = false;
+      if (["KeyD", "ArrowRight"].includes(e.code)) keys.right = false;
+      if (["KeyW", "ArrowUp"].includes(e.code)) keys.up = false;
+      if (["KeyS", "ArrowDown"].includes(e.code)) keys.down = false;
+    });
+
+    // ==================== ЗАПУСК СЛОЖНОСТИ ====================
+    function startDifficulty(diff) {
+      difficulty = diff;
+      const cfg = DIFFS[diff];
+      bossMaxHp = cfg.bossHp;
+      bossHp = cfg.bossHp;
+      state = "playing";
+      lives = cfg.lives;
+      playerInvuln = 1.2;
+      bossInvuln = 0;
+
+      player.x = Math.max(30, boss.x - boss.w / 2 - player.w - 120);
+      player.y = GROUND_Y - player.h;
+      player.vx = 0;
+      player.vy = 0;
+      player.onGround = true;
+      player.standingOn = null;
+      player.facing = 1;
+      player.dashCooldown = 0;
+      player.dashTime = 0;
+      player.dashInvuln = 0;
+      player.jumpsLeft = player.maxJumps;
+
+      lasers = [];
+      sideLasers = [];
+      balls = [];
+      ballWarns = [];
+      particles = [];
+      laserTimer = 1.5;
+      ballTimer = 2.0;
+      sideTimer = 3.0;
+
+      overlay.classList.add("hidden");
+      const names = { easy: "Простой", medium: "Средний", hard: "Сложный", hardcore: "Хардкор 💀" };
+      stateText.textContent = "Сложность: " + names[diff];
+      updateHud();
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    }
+
+    document.getElementById("btnEasy").addEventListener("click", () => { unlockAudio(); startDifficulty("easy"); });
+    document.getElementById("btnMedium").addEventListener("click", () => { unlockAudio(); startDifficulty("medium"); });
+    document.getElementById("btnHard").addEventListener("click", () => { unlockAudio(); startDifficulty("hard"); });
+    document.getElementById("btnHardcore").addEventListener("click", () => { unlockAudio(); startDifficulty("hardcore"); });
+
+    function updateHud() {
+      bossBarFill.style.width = Math.max(0, (bossHp / bossMaxHp) * 100) + "%";
+      heartsText.textContent = "❤️".repeat(Math.max(0, lives));
+    }
+
+    // ==================== ЛОГИКА ====================
+    let lastTime = performance.now();
+    let frame = 0;
+
+    function rectsOverlap(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function isPlayerInvulnerable() {
+      return playerInvuln > 0 || player.dashInvuln > 0;
+    }
+
+    function hurtPlayer() {
+      if (isPlayerInvulnerable()) return;
+      lives -= 1;
+      playerInvuln = 1.4;
+      soundHurt();
+      updateHud();
+      if (lives <= 0) endGame(false);
+    }
+
+    function damageBoss(amount) {
+      if (bossInvuln > 0) return;
+      bossHp -= amount;
+      bossInvuln = 0.35;
+      soundHitBoss();
+      updateHud();
+      if (bossHp <= 0) {
+        bossHp = 0;
+        updateHud();
+        endGame(true);
+      }
+    }
+
+    function endGame(win) {
+      state = win ? "win" : "lose";
+      overlay.classList.remove("hidden");
+      if (win) {
+        overlayTitle.textContent = "🏆 Босс повержен!";
+        overlayText.textContent = "Ты справился! Выбери сложность, чтобы сыграть снова.";
+        soundWin();
+      } else {
+        overlayTitle.textContent = "💀 Game Over";
+        overlayText.textContent = "Босс оказался сильнее... Попробуй ещё раз!";
+        soundLose();
+      }
+    }
+
+    function spawnLaser() {
+      const cfg = DIFFS[difficulty];
+      const x = 80 + Math.random() * (W - 160);
+      lasers.push({ x, width: 42, warn: cfg.laserWarn, fire: 0.35, fired: false });
+      soundLaserCharge();
+    }
+
+    function spawnSideLaser() {
+      const cfg = DIFFS[difficulty];
+      const fromTop = Math.random() < 0.5;
+      const zoneH = Math.floor(H * 0.48);
+      const y = fromTop ? 0 : H - zoneH;
+      sideLasers.push({ y, h: zoneH, fromTop, warn: cfg.sideWarn, fire: 0.45, fired: false });
+      soundLaserCharge();
+    }
+
+    function scheduleBallFromSide() {
+      const cfg = DIFFS[difficulty];
+      const fromLeft = Math.random() < 0.5;
+      const spawnY = Math.floor(H * 0.25 + Math.random() * (GROUND_Y - H * 0.25 - 40));
+      ballWarns.push({ fromLeft, y: spawnY, timer: cfg.ballWarn });
+      soundBallLaunch();
+    }
+
+    function launchBall(fromLeft, spawnY) {
+      const cfg = DIFFS[difficulty];
+      const x = fromLeft ? -20 : W + 20;
+      const targetX = player.x + player.w / 2 + (Math.random() - 0.5) * 120;
+      const targetY = player.y + player.h / 2 + (Math.random() - 0.5) * 60;
+      const dx = targetX - x;
+      const dy = targetY - spawnY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const vx = (dx / dist) * cfg.ballSpeed;
+      const vy = (dy / dist) * cfg.ballSpeed;
+      balls.push({ x, y: spawnY, vx, vy, r: 14 });
+    }
+
+    function updatePlayer(dt) {
+      if (player.dashCooldown > 0) player.dashCooldown -= dt;
+      if (player.dashInvuln > 0) player.dashInvuln -= dt;
+
+      if (player.dashTime > 0) {
+        player.dashTime -= dt;
+        player.x += player.dashDx * player.dashSpeed * dt;
+        player.y += player.dashDy * player.dashSpeed * dt;
+        player.vy = 0;
+
+        particles.push({
+          x: player.x + player.w / 2,
+          y: player.y + player.h / 2,
+          vx: -player.dashDx * (100 + Math.random() * 100),
+          vy: -player.dashDy * (100 + Math.random() * 100) + (Math.random() - 0.5) * 60,
+          r: 4 + Math.random() * 5,
+          life: 0.25,
+          color: "rgba(255,255,255,0.9)",
+        });
+      } else {
+        let move = 0;
+        if (keys.left) move -= 1;
+        if (keys.right) move += 1;
+        if (move !== 0) player.facing = move;
+        player.x += move * player.speed * dt;
+
+        player.vy += player.gravity * dt;
+        player.y += player.vy * dt;
+      }
+
+      if (player.x < 10) player.x = 10;
+      if (player.x + player.w > W - 10) player.x = W - 10 - player.w;
+      if (player.y < 0) { player.y = 0; if (player.vy < 0) player.vy = 0; }
+
+      player.onGround = false;
+      player.standingOn = null;
+
+      if (player.y + player.h >= GROUND_Y) {
+        player.y = GROUND_Y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+        player.jumpsLeft = player.maxJumps;
+      }
+
+      platforms.forEach((p) => {
+        const wasAbove = player.y + player.h - player.vy * dt <= p.y + 4;
+        const nowBelow = player.y + player.h >= p.y;
+        const withinX = player.x + player.w > p.x + 4 && player.x < p.x + p.w - 4;
+
+        if (player.vy >= 0 && withinX && nowBelow && wasAbove && !keys.down) {
+          player.y = p.y - player.h;
+          player.vy = 0;
+          player.onGround = true;
+          player.standingOn = p;
+          player.jumpsLeft = player.maxJumps;
+        }
+      });
+
+      if (keys.down && player.standingOn) {
+        player.y += 5;
+        player.onGround = false;
+        player.standingOn = null;
+      }
+
+      if (playerInvuln > 0) playerInvuln -= dt;
+
+      const pRect = { x: player.x, y: player.y, w: player.w, h: player.h };
+      const bRect = { x: boss.x - boss.w / 2, y: boss.y, w: boss.w, h: boss.h };
+
+      if (rectsOverlap(pRect, bRect)) {
+        const playerBottom = player.y + player.h;
+        const bossTop = boss.y;
+        const isStomp = player.vy > 0 && playerBottom - player.vy * dt <= bossTop + 24;
+        if (isStomp) {
+          damageBoss(12);
+          player.vy = -450;
+          player.y = bossTop - player.h - 2;
+          player.jumpsLeft = Math.max(player.jumpsLeft, 1);
+        } else if (player.dashTime > 0) {
+          damageBoss(10);
+          player.vy = -300;
+        } else if (!isPlayerInvulnerable()) {
+          hurtPlayer();
+        }
+      }
+    }
+
+    function updateAttacks(dt) {
+      const cfg = DIFFS[difficulty];
+
+      laserTimer -= dt;
+      if (laserTimer <= 0) { spawnLaser(); laserTimer = cfg.laserCooldown; }
+
+      ballTimer -= dt;
+      if (ballTimer <= 0) { scheduleBallFromSide(); ballTimer = cfg.ballCooldown + Math.random() * 0.8; }
+
+      sideTimer -= dt;
+      if (sideTimer <= 0) { spawnSideLaser(); sideTimer = cfg.sideCooldown; }
+
+      for (let i = ballWarns.length - 1; i >= 0; i--) {
+        const bw = ballWarns[i];
+        bw.timer -= dt;
+        if (bw.timer <= 0) {
+          launchBall(bw.fromLeft, bw.y);
+          ballWarns.splice(i, 1);
+        }
+      }
+
+      for (let i = lasers.length - 1; i >= 0; i--) {
+        const l = lasers[i];
+        if (l.warn > 0) l.warn -= dt;
+        else if (l.fire > 0) {
+          if (!l.fired) { l.fired = true; soundLaserFire(); }
+          l.fire -= dt;
+          if (!isPlayerInvulnerable()) {
+            const pRect = { x: player.x, y: player.y, w: player.w, h: player.h };
+            const lRect = { x: l.x - l.width / 2, y: 0, w: l.width, h: GROUND_Y };
+            if (rectsOverlap(pRect, lRect)) hurtPlayer();
+          }
+        } else lasers.splice(i, 1);
+      }
+
+      for (let i = sideLasers.length - 1; i >= 0; i--) {
+        const sl = sideLasers[i];
+        if (sl.warn > 0) sl.warn -= dt;
+        else if (sl.fire > 0) {
+          if (!sl.fired) { sl.fired = true; soundLaserFire(); }
+          sl.fire -= dt;
+          if (!isPlayerInvulnerable()) {
+            const pRect = { x: player.x, y: player.y, w: player.w, h: player.h };
+            const slRect = { x: 0, y: sl.y, w: W, h: sl.h };
+            if (rectsOverlap(pRect, slRect)) hurtPlayer();
+          }
+        } else sideLasers.splice(i, 1);
+      }
+
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const b = balls[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        const pCenter = { x: player.x + player.w / 2, y: player.y + player.h / 2 };
+        const dist = Math.hypot(pCenter.x - b.x, pCenter.y - b.y);
+        if (dist < b.r + 20 && !isPlayerInvulnerable()) {
+          hurtPlayer();
+          balls.splice(i, 1);
+          continue;
+        }
+        if (b.x < -80 || b.x > W + 80 || b.y > H + 60 || b.y < -120) balls.splice(i, 1);
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    // ==================== ОТРИСОВКА ====================
+    function drawBackground() {
+      const grad = ctx.createRadialGradient(W / 2, 140, 50, W / 2, 250, 720);
+      grad.addColorStop(0, "#3a1257");
+      grad.addColorStop(0.6, "#1a0b33");
+      grad.addColorStop(1, "#0a0720");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+      for (let i = 0; i < 50; i++) {
+        const sx = (i * 97 + (frame * 2) % 97) % W;
+        const sy = (i * 53) % (H - 180);
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+
+      ctx.fillStyle = "#1e1240";
+      ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+      ctx.fillStyle = "#5b3fa0";
+      ctx.fillRect(0, GROUND_Y, W, 4);
+    }
+
+    function drawPlatforms() {
+      platforms.forEach(p => {
+        ctx.fillStyle = "#7c5ce0";
+        ctx.beginPath();
+        ctx.roundRect(p.x, p.y, p.w, p.h, 10);
+        ctx.fill();
+        ctx.fillStyle = "#b79cff";
+        ctx.beginPath();
+        ctx.roundRect(p.x, p.y, p.w, 6, 10);
+        ctx.fill();
+      });
+    }
+
+    function drawBoss() {
+      const bx = boss.x;
+      const by = boss.y + Math.sin(frame * 0.05) * 6;
+
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(bx, GROUND_Y + 2, 70, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = bossInvuln > 0 ? "#ff8a8a" : "#7a1f4d";
+      ctx.beginPath();
+      ctx.roundRect(bx - boss.w / 2, by, boss.w, boss.h, 26);
+      ctx.fill();
+
+      ctx.fillStyle = "#ff4d6d";
+      ctx.beginPath();
+      ctx.moveTo(bx - 32, by + 6);
+      ctx.lineTo(bx - 48, by - 28);
+      ctx.lineTo(bx - 16, by + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx + 32, by + 6);
+      ctx.lineTo(bx + 48, by - 28);
+      ctx.lineTo(bx + 16, by + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#ffe066";
+      ctx.beginPath();
+      ctx.arc(bx - 20, by + 42, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(bx + 20, by + 42, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#2a0010";
+      ctx.beginPath();
+      ctx.arc(bx - 20, by + 42, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(bx + 20, by + 42, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#2a0010";
+      ctx.beginPath();
+      ctx.roundRect(bx - 28, by + 74, 56, 18, 7);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.moveTo(bx - 26 + i * 11, by + 74);
+        ctx.lineTo(bx - 20 + i * 11, by + 86);
+        ctx.lineTo(bx - 14 + i * 11, by + 74);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    function drawPlayer() {
+      if (playerInvuln > 0 && Math.floor(frame / 5) % 2 === 0) return;
+
+      const px = player.x;
+      const py = player.y;
+      const dashing = player.dashTime > 0;
+
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.beginPath();
+      ctx.ellipse(px + player.w / 2, GROUND_Y + 2, 20, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (dashing) {
+        const grad = ctx.createLinearGradient(
+          px - player.dashDx * 60,
+          py - player.dashDy * 60,
+          px + player.w,
+          py + player.h
+        );
+        grad.addColorStop(0, "rgba(255,255,255,0)");
+        grad.addColorStop(1, "rgba(255,255,255,0.85)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(
+          px - player.dashDx * 60,
+          py - player.dashDy * 60 + 4,
+          player.w + Math.abs(player.dashDx) * 60,
+          player.h + Math.abs(player.dashDy) * 60 - 8,
+          16
+        );
+        ctx.fill();
+      }
+
+      const bodyColor = dashing ? "#ffffff" : "#34d399";
+      const headColor = dashing ? "#ffffff" : "#34d399";
+      const legColor = dashing ? "#e5e5e5" : "#1b7a55";
+
+      ctx.fillStyle = bodyColor;
+      ctx.beginPath();
+      ctx.roundRect(px, py + 16, player.w, player.h - 16, 12);
+      ctx.fill();
+
+      ctx.fillStyle = headColor;
+      ctx.beginPath();
+      ctx.roundRect(px + 6, py, 28, 26, 9);
+      ctx.fill();
+
+      if (dashing) {
+        ctx.strokeStyle = "rgba(255,255,255,0.95)";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(px - 2, py - 2, player.w + 4, player.h + 4);
+      } else {
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(px + (player.facing === 1 ? 28 : 14), py + 12, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#000";
+        ctx.beginPath();
+        ctx.arc(px + (player.facing === 1 ? 29 : 13), py + 12, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = legColor;
+      ctx.fillRect(px + 7, py + player.h - 7, 9, 11);
+      ctx.fillRect(px + 24, py + player.h - 7, 9, 11);
+    }
+
+    function drawAttacks() {
+      // Вертикальные лазеры — заметная траектория
+      lasers.forEach(l => {
+        if (l.warn > 0) {
+          const pulse = 0.35 + 0.2 * Math.sin(frame * 0.35);
+          ctx.fillStyle = `rgba(255, 60, 60, ${pulse})`;
+          ctx.fillRect(l.x - l.width / 2, 0, l.width, GROUND_Y);
+
+          ctx.strokeStyle = "rgba(255, 110, 110, 0.95)";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([10, 8]);
+          ctx.beginPath();
+          ctx.moveTo(l.x - l.width / 2, 0);
+          ctx.lineTo(l.x - l.width / 2, GROUND_Y);
+          ctx.moveTo(l.x + l.width / 2, 0);
+          ctx.lineTo(l.x + l.width / 2, GROUND_Y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Светящаяся линия по центру
+          ctx.fillStyle = "rgba(255, 240, 180, 0.75)";
+          ctx.fillRect(l.x - 3, 0, 6, GROUND_Y);
+        } else if (l.fire > 0) {
+          const pulse = 0.7 + 0.3 * Math.sin(frame * 0.8);
+          ctx.fillStyle = `rgba(255, 80, 80, ${pulse})`;
+          ctx.fillRect(l.x - l.width / 2 - 5, 0, l.width + 10, GROUND_Y);
+          ctx.fillStyle = "rgba(255, 240, 180, 0.95)";
+          ctx.fillRect(l.x - 7, 0, 14, GROUND_Y);
+        }
+      });
+
+      // Боковые лазеры (без текста)
+      sideLasers.forEach(sl => {
+        if (sl.warn > 0) {
+          const a = 0.18 + 0.12 * Math.sin(frame * 0.25);
+          ctx.fillStyle = `rgba(255, 60, 60, ${a})`;
+          ctx.fillRect(0, sl.y, W, sl.h);
+          ctx.strokeStyle = "rgba(255, 90, 90, 0.8)";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([12, 12]);
+          ctx.strokeRect(2, sl.y + 2, W - 4, sl.h - 4);
+          ctx.setLineDash([]);
+        } else if (sl.fire > 0) {
+          const pulse = 0.75 + 0.25 * Math.sin(frame * 0.9);
+          ctx.fillStyle = `rgba(255, 80, 80, ${pulse})`;
+          ctx.fillRect(0, sl.y, W, sl.h);
+          ctx.fillStyle = "rgba(255, 240, 180, 0.9)";
+          if (sl.fromTop) ctx.fillRect(0, sl.y + sl.h - 18, W, 18);
+          else ctx.fillRect(0, sl.y, W, 18);
+        }
+      });
+
+      ballWarns.forEach(bw => {
+        const edgeX = bw.fromLeft ? 0 : W - 14;
+        const a = 0.4 + 0.35 * Math.sin(frame * 0.5);
+        ctx.fillStyle = `rgba(255, 140, 40, ${a})`;
+        ctx.fillRect(edgeX, bw.y - 18, 14, 36);
+        ctx.fillStyle = "rgba(255, 230, 180, 0.9)";
+        ctx.font = "bold 18px 'Segoe UI', Arial";
+        ctx.textAlign = bw.fromLeft ? "left" : "right";
+        ctx.fillText("🔥", bw.fromLeft ? 18 : W - 18, bw.y + 6);
+      });
+
+      balls.forEach(b => {
+        const g = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, b.r + 9);
+        g.addColorStop(0, "#fff3b0");
+        g.addColorStop(0.4, "#ff9f1c");
+        g.addColorStop(1, "rgba(255, 60, 0, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 9, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life * 4);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      });
+    }
+
+    // ==================== ЦИКЛ ====================
+    function loop(now) {
+      if (state !== "playing") {
+        drawBackground();
+        drawPlatforms();
+        drawBoss();
+        drawPlayer();
+        drawAttacks();
+        return;
+      }
+
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      frame++;
+
+      if (bossInvuln > 0) bossInvuln -= dt;
+
+      updatePlayer(dt);
+      updateAttacks(dt);
+
+      if (state !== "playing") return;
+
+      drawBackground();
+      drawPlatforms();
+      drawBoss();
+      drawPlayer();
+      drawAttacks();
+
+      requestAnimationFrame(loop);
+    }
+
+    drawBackground();
+    drawPlatforms();
+    drawBoss();
+    drawPlayer();
+  </script>
+</body>
+</html>

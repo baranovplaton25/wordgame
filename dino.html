@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Динозавр в прерии</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(135deg, #1e1b4b 0%, #4c1d95 50%, #1e3a8a 100%);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+      position: relative;
+      user-select: none;
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      background: rgba(15, 15, 40, 0.7);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 28px;
+      padding: 32px 36px;
+      max-width: 900px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+    }
+
+    h1 { margin: 0 0 8px; font-size: 40px; letter-spacing: 1px; }
+    .subtitle { color: #d8d8f0; font-size: 18px; margin-bottom: 18px; }
+
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 22px;
+      font-weight: 800;
+    }
+    .hud .score { color: #ffd93d; }
+
+    .game-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: #f7e3b5;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: linear-gradient(to bottom, #a8d8f0 0%, #f7e3b5 70%, #e6c88a 100%);
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 10, 30, 0.72);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: #fff;
+      text-align: center;
+      padding: 20px;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h2 { margin: 0; font-size: 42px; }
+    .overlay p { margin: 0; font-size: 20px; max-width: 500px; }
+
+    button {
+      background: linear-gradient(90deg, #ff7e5f, #feb47b);
+      border: none;
+      color: #1a1a2e;
+      font-weight: 800;
+      padding: 16px 28px;
+      border-radius: 14px;
+      cursor: pointer;
+      font-size: 22px;
+      transition: transform 0.12s, box-shadow 0.2s;
+      box-shadow: 0 8px 20px rgba(255, 126, 95, 0.4);
+    }
+    button:hover { transform: translateY(-2px) scale(1.02); }
+    button:active { transform: translateY(0) scale(0.99); }
+
+    .back-link {
+      position: fixed; bottom: 20px; left: 20px; z-index: 10;
+      background: rgba(15, 15, 40, 0.7);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      color: #fff; border-radius: 16px; padding: 12px 18px;
+      font-size: 18px; font-weight: 700; text-decoration: none;
+      transition: all 0.2s;
+    }
+    .back-link:hover { background: rgba(40, 40, 90, 0.8); transform: translateY(-2px); }
+
+    @media (max-width: 700px) {
+      .card { padding: 22px 16px; }
+      h1 { font-size: 30px; }
+      .hud { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+
+  <a href="/" class="back-link">← В меню</a>
+
+  <div class="card">
+    <h1>🦖 Динозавр в прерии</h1>
+    <div class="subtitle">Нажимай ПРОБЕЛ (или кликай / ↑), чтобы перепрыгивать препятствия. Набери 100 очков — победа!</div>
+
+    <div class="hud">
+      <div>Счёт: <span class="score" id="scoreText">0</span> / 100</div>
+      <div id="speedText">Скорость: 1.0x</div>
+    </div>
+
+    <div class="game-wrap">
+      <canvas id="gameCanvas" width="800" height="300"></canvas>
+
+      <div class="overlay" id="overlay">
+        <h2 id="overlayTitle">Готов к забегу?</h2>
+        <p id="overlayText">Перепрыгивай препятствия и набери 100 очков!</p>
+        <button type="button" id="startBtn">Старт</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== ЗВУКИ ====================
+    let audioCtx = null;
+    let masterGain = null;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 1.0;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    ["pointerdown", "mousedown", "keydown", "touchstart"].forEach(evt => {
+      window.addEventListener(evt, unlockAudio, { passive: true });
+    });
+
+    function playTone(freq, duration, type = "sine", volume = 0.22, delay = 0) {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function soundJump() {
+      playTone(420, 0.08, "triangle", 0.2);
+      playTone(620, 0.12, "triangle", 0.2, 0.07);
+    }
+    function soundPoint() {
+      playTone(880, 0.08, "sine", 0.18);
+      playTone(1100, 0.1, "sine", 0.18, 0.07);
+    }
+    function soundWin() {
+      const notes = [523, 659, 784, 1047, 1319];
+      notes.forEach((f, i) => playTone(f, 0.16, "triangle", 0.25, i * 0.12));
+    }
+    function soundLose() {
+      const notes = [392, 330, 262, 196, 147];
+      notes.forEach((f, i) => playTone(f, 0.28, "sawtooth", 0.2, i * 0.18));
+    }
+
+    // ==================== ИГРА ====================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+    const GROUND_Y = H - 50;
+
+    const scoreText = document.getElementById("scoreText");
+    const speedText = document.getElementById("speedText");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayText = document.getElementById("overlayText");
+    const startBtn = document.getElementById("startBtn");
+
+    let gameState = "idle"; // idle | playing | win | lose
+    let score = 0;
+    let speed = 6;
+    let frame = 0;
+    let lastTime = 0;
+
+    const dino = {
+      x: 80,
+      y: GROUND_Y,
+      w: 46,
+      h: 52,
+      vy: 0,
+      jumping: false,
+      gravity: 0.9,
+      jumpForce: -16,
+    };
+
+    let obstacles = [];
+    let clouds = [];
+    let nextObstacleTimer = 0;
+    let passedObstacles = new Set();
+
+    function initClouds() {
+      clouds = [];
+      for (let i = 0; i < 4; i++) {
+        clouds.push({
+          x: Math.random() * W,
+          y: 30 + Math.random() * 80,
+          w: 70 + Math.random() * 60,
+          speed: 0.4 + Math.random() * 0.5,
+        });
+      }
+    }
+
+    function resetGame() {
+      gameState = "playing";
+      score = 0;
+      speed = 6;
+      frame = 0;
+      dino.y = GROUND_Y;
+      dino.vy = 0;
+      dino.jumping = false;
+      obstacles = [];
+      passedObstacles.clear();
+      nextObstacleTimer = 0;
+      scoreText.textContent = "0";
+      speedText.textContent = "Скорость: 1.0x";
+      overlay.classList.add("hidden");
+      lastTime = performance.now();
+      initClouds();
+      requestAnimationFrame(loop);
+    }
+
+    function spawnObstacle() {
+      const type = Math.random() < 0.6 ? "cactus" : "rock";
+      const w = type === "cactus" ? 28 : 40;
+      const h = type === "cactus" ? 52 : 32;
+      obstacles.push({
+        x: W + 20,
+        y: GROUND_Y - h + 6,
+        w,
+        h,
+        type,
+        passed: false,
+      });
+    }
+
+    function jump() {
+      if (gameState === "idle") {
+        resetGame();
+        return;
+      }
+      if (gameState !== "playing") return;
+      if (!dino.jumping) {
+        dino.vy = dino.jumpForce;
+        dino.jumping = true;
+        soundJump();
+      }
+    }
+
+    function drawBackground() {
+      // Небо
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, "#8ecae6");
+      sky.addColorStop(0.65, "#f7e3b5");
+      sky.addColorStop(1, "#e2c27a");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Солнце
+      ctx.fillStyle = "rgba(255, 220, 120, 0.9)";
+      ctx.beginPath();
+      ctx.arc(W - 90, 70, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Облака
+      ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+      clouds.forEach(c => {
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, c.w / 2, 18, 0, 0, Math.PI * 2);
+        ctx.ellipse(c.x - 22, c.y + 8, 22, 14, 0, 0, Math.PI * 2);
+        ctx.ellipse(c.x + 24, c.y + 8, 24, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Земля (прерия)
+      ctx.fillStyle = "#c79a53";
+      ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+
+      // Трава/линия
+      ctx.fillStyle = "#8a6a36";
+      ctx.fillRect(0, GROUND_Y, W, 4);
+
+      // Маленькие травинки (двигаются)
+      ctx.fillStyle = "#9c7a42";
+      for (let i = 0; i < 25; i++) {
+        const gx = (i * 40 - (frame * speed * 0.6) % 40);
+        const x = ((gx % (W + 40)) + (W + 40)) % (W + 40) - 20;
+        ctx.fillRect(x, GROUND_Y - 4, 3, 6);
+        ctx.fillRect(x + 12, GROUND_Y - 2, 2, 4);
+      }
+    }
+
+    function drawDino() {
+      const x = dino.x;
+      const y = dino.y - dino.h;
+
+      // Тень
+      ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+      ctx.beginPath();
+      ctx.ellipse(x + dino.w / 2, GROUND_Y + 2, 26, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Тело
+      ctx.fillStyle = "#2e7d32";
+      ctx.beginPath();
+      ctx.roundRect(x, y + 14, dino.w, dino.h - 14, 10);
+      ctx.fill();
+
+      // Голова
+      ctx.beginPath();
+      ctx.roundRect(x + 20, y, 28, 26, 8);
+      ctx.fill();
+
+      // Глаз
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(x + 39, y + 10, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#000";
+      ctx.beginPath();
+      ctx.arc(x + 40, y + 10, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Хвост
+      ctx.fillStyle = "#2e7d32";
+      ctx.beginPath();
+      ctx.moveTo(x + 2, y + 30);
+      ctx.lineTo(x - 14, y + 36);
+      ctx.lineTo(x + 2, y + 42);
+      ctx.closePath();
+      ctx.fill();
+
+      // Ноги (анимация бега)
+      ctx.fillStyle = "#1b5e20";
+      const legOffset = Math.floor(frame / 4) % 2 === 0 ? 4 : -4;
+      ctx.fillRect(x + 8, y + dino.h - 2, 8, 10 + legOffset);
+      ctx.fillRect(x + 26, y + dino.h - 2, 8, 10 - legOffset);
+    }
+
+    function drawObstacle(o) {
+      if (o.type === "cactus") {
+        // Кактус
+        ctx.fillStyle = "#2e7d32";
+        ctx.beginPath();
+        ctx.roundRect(o.x + 8, o.y, 12, o.h, 6);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.roundRect(o.x, o.y + 14, 10, 8, 4);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.roundRect(o.x + 18, o.y + 22, 10, 8, 4);
+        ctx.fill();
+        ctx.fillStyle = "#1b5e20";
+        ctx.fillRect(o.x + 12, o.y + 8, 3, 30);
+      } else {
+        // Камень
+        ctx.fillStyle = "#7d6b5d";
+        ctx.beginPath();
+        ctx.ellipse(o.x + o.w / 2, o.y + o.h / 2, o.w / 2, o.h / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#5c4d42";
+        ctx.beginPath();
+        ctx.ellipse(o.x + o.w / 2 - 4, o.y + o.h / 2 + 2, o.w / 4, o.h / 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function checkCollision(d, o) {
+      // Простое AABB-пересечение с небольшими отступами
+      const dx = d.x + 8;
+      const dy = d.y - d.h + 8;
+      const dw = d.w - 14;
+      const dh = d.h - 10;
+      return (
+        dx < o.x + o.w - 4 &&
+        dx + dw > o.x + 4 &&
+        dy < o.y + o.h - 4 &&
+        dy + dh > o.y + 4
+      );
+    }
+
+    function endGame(win) {
+      gameState = win ? "win" : "lose";
+      overlay.classList.remove("hidden");
+      if (win) {
+        overlayTitle.textContent = "🏆 Победа!";
+        overlayText.textContent = `Ты набрал ${score} очков и перепрыгнул все препятствия!`;
+        startBtn.textContent = "Сыграть ещё раз";
+        soundWin();
+      } else {
+        overlayTitle.textContent = "💀 GAME OVER";
+        overlayText.textContent = `Динозавр споткнулся! Твой счёт: ${score} из 100.`;
+        startBtn.textContent = "Попробовать снова";
+        soundLose();
+      }
+    }
+
+    function loop(now) {
+      if (gameState !== "playing") {
+        // даже если пауза/финал, рисуем последний кадр
+        drawBackground();
+        obstacles.forEach(drawObstacle);
+        drawDino();
+        return;
+      }
+
+      const dt = Math.min((now - lastTime) / 16.666, 2.5);
+      lastTime = now;
+      frame += dt;
+
+      // Ускорение по мере набора очков
+      speed = 6 + score * 0.04;
+      speedText.textContent = `Скорость: ${(speed / 6).toFixed(1)}x`;
+
+      // Физика динозавра
+      dino.y += dino.vy * dt;
+      dino.vy += dino.gravity * dt;
+      if (dino.y >= GROUND_Y) {
+        dino.y = GROUND_Y;
+        dino.vy = 0;
+        dino.jumping = false;
+      }
+
+      // Облака
+      clouds.forEach(c => {
+        c.x -= c.speed * dt;
+        if (c.x + c.w < -20) {
+          c.x = W + 40;
+          c.y = 30 + Math.random() * 80;
+          c.w = 70 + Math.random() * 60;
+        }
+      });
+
+      // Спавн препятствий
+      nextObstacleTimer -= dt;
+      if (nextObstacleTimer <= 0) {
+        spawnObstacle();
+        const baseGap = 90 - Math.min(score * 0.3, 35);
+        nextObstacleTimer = baseGap + Math.random() * 50;
+      }
+
+      // Движение препятствий
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const o = obstacles[i];
+        o.x -= speed * dt;
+
+        // Перепрыгнули?
+        if (!o.passed && o.x + o.w < dino.x) {
+          o.passed = true;
+          score += 10;
+          scoreText.textContent = score;
+          soundPoint();
+          if (score >= 100) {
+            endGame(true);
+            return;
+          }
+        }
+
+        // Столкновение
+        if (checkCollision(dino, o)) {
+          endGame(false);
+          return;
+        }
+
+        // Удалить за экраном
+        if (o.x + o.w < -20) {
+          obstacles.splice(i, 1);
+        }
+      }
+
+      // Отрисовка
+      drawBackground();
+      obstacles.forEach(drawObstacle);
+      drawDino();
+
+      requestAnimationFrame(loop);
+    }
+
+    // Запуск по кнопке
+    startBtn.addEventListener("click", () => {
+      unlockAudio();
+      resetGame();
+    });
+
+    // Управление
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "ArrowUp") {
+        e.preventDefault();
+        jump();
+      }
+    });
+    canvas.addEventListener("click", jump);
+    canvas.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      jump();
+    }, { passive: false });
+
+    // Начальная отрисовка (до старта)
+    initClouds();
+    drawBackground();
+    drawDino();
+  </script>
+</body>
+</html>

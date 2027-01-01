@@ -44,9 +44,16 @@ def can_build(attempt, pool):
     return (len(problems) == 0), problems
 
 
+# ---------- Главное меню ----------
 @app.route("/")
-def index():
-    return render_template("index.html")
+def menu():
+    return render_template("menu.html")
+
+
+# ---------- Игра в слова ----------
+@app.route("/wordgame")
+def wordgame():
+    return render_template("wordgame.html")
 
 
 @app.route("/start", methods=["POST"])
@@ -84,8 +91,8 @@ def start():
         "started": False,
         "difficulty": difficulty,
         "turn_time": DIFFICULTY_TIME[difficulty],
-        "used_words": set(),        # все использованные слова
-        "player_words": {"1": [], "2": []},  # слова по игрокам
+        "used_words": set(),
+        "player_words": {"1": [], "2": []},
     })
 
     return jsonify({
@@ -139,7 +146,6 @@ def turn():
     current = game_state["current_player"]
     current_name = game_state["players"][str(current)]
 
-    # --- Таймер вышел ---
     if timeout:
         next_player = 3 - current
         game_state["current_player"] = next_player
@@ -170,7 +176,6 @@ def turn():
 
     attempt_upper = attempt.upper()
 
-    # --- Проверка: слово уже использовалось? ---
     if attempt_upper in game_state["used_words"]:
         return jsonify({
             "ok": False,
@@ -191,7 +196,6 @@ def turn():
             "error": f"Слова «{attempt}» нет в русском словаре! Попробуйте другое слово."
         })
 
-    # Засчитываем слово
     points = len(attempt_upper)
     game_state["scores"][str(current)] += points
     game_state["used_words"].add(attempt_upper)
@@ -223,7 +227,27 @@ def end_game():
         "players": game_state["players"],
         "player_words": game_state["player_words"],
     })
+@app.route("/reaction")
+def reaction():
+    return render_template("reaction.html")
 
+
+@app.route("/math")
+def math_game():
+    return render_template("math.html")
+
+
+@app.route("/dino")
+def dino_game():
+    return render_template("dino.html")
+
+@app.route("/boss")
+def boss_game():
+    return render_template("boss.html")
+
+@app.route("/dave")
+def dave_game():
+    return render_template("dave.html")
 
 if __name__ == "__main__":
     app.run(debug=True)

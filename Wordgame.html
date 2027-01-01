@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Игра в слова</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(135deg, #1e1b4b 0%, #4c1d95 50%, #1e3a8a 100%);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 30px 20px;
+      overflow-x: hidden;
+      position: relative;
+      transition: background 0.4s ease;
+    }
+
+    body.turn-red { background: linear-gradient(135deg, #3b0a0a 0%, #7f1d1d 50%, #450a0a 100%); }
+    body.turn-blue { background: linear-gradient(135deg, #0a1a3b 0%, #1d3a7f 50%, #0a1f45 100%); }
+
+    .bg-letters { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+    .bg-letter {
+      position: absolute; bottom: -15vh; color: rgba(255, 255, 255, 0.16);
+      font-weight: 700; user-select: none; will-change: transform, opacity;
+      animation: floatUp linear infinite;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { transform: translate3d(var(--drift, 40px), -130vh, 0) rotate(var(--rot, 20deg)); opacity: 0; }
+    }
+
+    .layout {
+      position: relative; z-index: 1; display: flex; gap: 24px;
+      width: 100%; max-width: 1600px; justify-content: center; align-items: flex-start;
+    }
+
+    .side-words {
+      width: 300px; min-height: 300px; background: rgba(15, 15, 40, 0.55);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border-radius: 22px; padding: 24px 18px;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      display: none; max-height: 80vh; overflow-y: auto;
+    }
+    .side-words.visible { display: block; }
+    .side-words.left { border-color: rgba(255, 90, 90, 0.6); box-shadow: 0 20px 50px rgba(255, 60, 60, 0.25); }
+    .side-words.right { border-color: rgba(90, 150, 255, 0.6); box-shadow: 0 20px 50px rgba(60, 120, 255, 0.25); }
+    .side-words h3 { margin: 0 0 14px; font-size: 24px; text-align: center; }
+    .side-words .total {
+      text-align: center; font-size: 18px; color: #cfd4ff; margin-bottom: 16px;
+      padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .side-words ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .side-words li {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255, 255, 255, 0.12); padding: 10px 14px;
+      border-radius: 12px; font-size: 20px; font-weight: 600;
+    }
+    .side-words li .pts { font-size: 16px; opacity: 0.85; color: #ffd93d; }
+    .side-words .empty { text-align: center; color: rgba(255, 255, 255, 0.6); font-size: 18px; padding: 20px 0; }
+
+    .card {
+      position: relative; z-index: 1; background: rgba(15, 15, 40, 0.55);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 28px;
+      padding: 56px 64px; max-width: 1100px; width: 100%;
+      flex: 1 1 auto; min-width: 0;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+      transition: background 0.4s ease, box-shadow 0.4s ease;
+    }
+    body.turn-red .card {
+      background: rgba(60, 10, 10, 0.55);
+      box-shadow: 0 30px 70px rgba(255, 0, 0, 0.25), 0 0 0 2px rgba(255, 80, 80, 0.35) inset;
+    }
+    body.turn-blue .card {
+      background: rgba(10, 20, 60, 0.55);
+      box-shadow: 0 30px 70px rgba(0, 100, 255, 0.25), 0 0 0 2px rgba(80, 140, 255, 0.35) inset;
+    }
+
+    h1 { text-align: center; margin: 0 0 14px; font-size: 52px; letter-spacing: 1px; }
+    .subtitle { text-align: center; color: #d8d8f0; margin-bottom: 30px; font-size: 22px; }
+
+    input[type="text"] {
+      width: 100%; padding: 22px 24px; border-radius: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12); color: #fff;
+      margin-bottom: 20px; font-size: 24px; outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    input::placeholder { color: rgba(255, 255, 255, 0.55); }
+    input:focus { border-color: #feb47b; background: rgba(255, 255, 255, 0.18); }
+
+    button {
+      background: linear-gradient(90deg, #ff7e5f, #feb47b);
+      border: none; color: #1a1a2e; font-weight: 800;
+      padding: 22px 28px; border-radius: 16px; cursor: pointer;
+      font-size: 24px; width: 100%; transition: transform 0.12s, box-shadow 0.2s;
+      box-shadow: 0 8px 20px rgba(255, 126, 95, 0.35);
+    }
+    button:hover { transform: translateY(-2px) scale(1.015); box-shadow: 0 12px 26px rgba(255, 126, 95, 0.5); }
+    button:active { transform: translateY(0) scale(0.99); }
+
+    .btn-random {
+      background: linear-gradient(90deg, #5b8def, #8cbcff);
+      color: #0d1b3e; margin-top: 16px; box-shadow: 0 8px 20px rgba(91, 141, 239, 0.4);
+    }
+    .btn-random:hover { box-shadow: 0 12px 26px rgba(91, 141, 239, 0.6); }
+
+    .btn-end {
+      background: linear-gradient(90deg, #6b7280, #9ca3af);
+      color: #fff; margin-top: 16px;
+    }
+    .btn-end:hover { box-shadow: 0 12px 26px rgba(156, 163, 175, 0.45); }
+
+    .difficulty-box { margin: 20px 0 10px; text-align: center; }
+    .difficulty-title { font-size: 20px; color: #d8d8f0; margin-bottom: 12px; }
+    .difficulty-options { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .diff-btn {
+      flex: 1; min-width: 140px; padding: 16px 12px; border-radius: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.1);
+      color: #fff; font-size: 20px; font-weight: 700; cursor: pointer;
+      transition: all 0.2s; box-shadow: none; width: auto;
+    }
+    .diff-btn small { display: block; font-weight: 400; font-size: 14px; opacity: 0.85; margin-top: 4px; }
+    .diff-btn:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.2); }
+    .diff-btn.selected {
+      border-color: #feb47b; background: rgba(254, 180, 123, 0.3);
+      box-shadow: 0 0 18px rgba(254, 180, 123, 0.5); color: #fff;
+    }
+
+    .timer-box {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      margin: 16px 0; padding: 16px 24px; border-radius: 16px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      font-size: 28px; font-weight: 800; transition: background 0.3s, border-color 0.3s;
+    }
+    .timer-box.warning {
+      background: rgba(255, 180, 0, 0.25); border-color: #ffb400;
+      animation: timerPulse 0.6s ease-in-out infinite;
+    }
+    .timer-box.danger {
+      background: rgba(255, 40, 40, 0.35); border-color: #ff3b3b;
+      animation: timerPulse 0.35s ease-in-out infinite;
+    }
+    .timer-value { font-variant-numeric: tabular-nums; min-width: 70px; text-align: center; }
+    @keyframes timerPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+
+    .message {
+      margin-top: 20px; padding: 20px 24px; border-radius: 16px;
+      font-size: 22px; text-align: center; min-height: 68px;
+      display: flex; align-items: center; justify-content: center; transition: background 0.2s;
+    }
+    .error { background: rgba(255, 60, 60, 0.28); }
+    .success { background: rgba(0, 200, 83, 0.28); }
+    .info { background: rgba(255, 255, 255, 0.16); }
+    .warning-msg { background: rgba(255, 180, 0, 0.3); }
+
+    .letters {
+      font-family: "Courier New", monospace; font-size: 34px;
+      letter-spacing: 8px; text-align: center; margin: 18px 0;
+      line-height: 1.5; word-break: break-word;
+    }
+    .letters.small { font-size: 24px; letter-spacing: 3px; color: #e6e6ff; }
+    p { font-size: 22px; margin: 10px 0; text-align: center; }
+
+    .scores { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 26px; justify-content: center; }
+    .score-card {
+      background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px; padding: 16px 28px; font-size: 24px; font-weight: 600;
+      position: relative; transition: background 0.3s, transform 0.2s;
+    }
+    .score-card.p1 { background: rgba(220, 40, 40, 0.35); border-color: rgba(255, 90, 90, 0.6); }
+    .score-card.p2 { background: rgba(40, 90, 220, 0.35); border-color: rgba(90, 150, 255, 0.6); }
+    .score-card.active.p1 { background: rgba(220, 40, 40, 0.65); box-shadow: 0 0 20px rgba(255, 60, 60, 0.6); }
+    .score-card.active.p2 { background: rgba(40, 90, 220, 0.65); box-shadow: 0 0 20px rgba(60, 120, 255, 0.6); }
+    .score-card.winner {
+      background: #ffd93d !important; border-color: #e6be00 !important;
+      color: #2b2100 !important; box-shadow: 0 0 24px rgba(255, 217, 61, 0.7) !important;
+      padding-right: 48px;
+    }
+    .score-card.winner::after {
+      content: "👑"; position: absolute; top: -22px; right: -14px; font-size: 34px;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+      animation: crownBounce 1.6s ease-in-out infinite;
+    }
+    @keyframes crownBounce {
+      0%, 100% { transform: translateY(0) rotate(-10deg); }
+      50% { transform: translateY(-5px) rotate(6deg); }
+    }
+
+    .hidden { display: none; }
+    h2 { text-align: center; font-size: 42px; margin: 0 0 24px; }
+    .names-row { display: flex; gap: 16px; }
+    .names-row input { flex: 1; }
+    .random-badge {
+      display: inline-block; background: rgba(91, 141, 239, 0.35);
+      border: 1px solid rgba(140, 188, 255, 0.7); color: #eaf2ff;
+      border-radius: 12px; padding: 6px 14px; font-size: 18px; margin: 10px auto 0;
+    }
+
+    .music-toggle {
+      position: fixed; bottom: 20px; right: 20px; z-index: 10;
+      background: rgba(15, 15, 40, 0.7);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      color: #fff; border-radius: 16px; padding: 12px 18px;
+      font-size: 18px; font-weight: 700; cursor: pointer;
+      backdrop-filter: blur(8px); transition: all 0.2s; width: auto;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+    }
+    .music-toggle:hover { background: rgba(40, 40, 90, 0.8); transform: translateY(-2px); }
+
+    @media (max-width: 1300px) {
+      .layout { flex-wrap: wrap; }
+      .side-words { width: 100%; max-width: 1100px; order: 3; }
+      .card { order: 1; }
+    }
+    @media (max-width: 900px) {
+      .card { padding: 36px 26px; }
+      h1 { font-size: 36px; }
+      .subtitle { font-size: 18px; }
+      input[type="text"], button { font-size: 20px; padding: 18px; }
+      .letters { font-size: 26px; letter-spacing: 5px; }
+      .timer-box { font-size: 24px; }
+      .music-toggle { font-size: 16px; padding: 10px 14px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-letters" id="bgLetters"></div>
+  <button type="button" class="music-toggle" id="musicToggle" onclick="toggleMusic()">🎵 Музыка: Вкл</button>
+
+  <div class="layout">
+    <aside class="side-words left" id="leftWords">
+      <h3 id="leftWordsTitle">Игрок 1</h3>
+      <div class="total" id="leftTotal">0 очков</div>
+      <ul id="leftWordsList"></ul>
+    </aside>
+
+    <div class="card">
+      <h1>🎮 Игра в слова</h1>
+      <div class="subtitle">Составляйте слова из букв исходного слова</div>
+
+      <div id="step1">
+        <input type="text" id="baseWord" placeholder="Введите слово из 7+ букв..." />
+        <div class="difficulty-box">
+          <div class="difficulty-title">Выберите уровень сложности:</div>
+          <div class="difficulty-options">
+            <button type="button" class="diff-btn selected" data-diff="easy" onclick="selectDifficulty(this)">
+              Простой<small>30 сек / ход</small>
+            </button>
+            <button type="button" class="diff-btn" data-diff="medium" onclick="selectDifficulty(this)">
+              Средний<small>20 сек / ход</small>
+            </button>
+            <button type="button" class="diff-btn" data-diff="hard" onclick="selectDifficulty(this)">
+              Сложный<small>10 сек / ход</small>
+            </button>
+          </div>
+        </div>
+        <button type="button" onclick="startCustom()">Начать со своим словом</button>
+        <button type="button" class="btn-random" onclick="startRandom()">🎲 Случайное слово</button>
+        <div id="step1Message" class="message hidden"></div>
+      </div>
+
+      <div id="step2" class="hidden">
+        <div class="letters" id="baseDisplay"></div>
+        <div id="randomBadge" class="random-badge hidden">🎲 Случайное слово выбрано программой</div>
+        <p>Буквы с количеством:</p>
+        <div class="letters small" id="poolDisplay"></div>
+        <div class="names-row">
+          <input type="text" id="name1" placeholder="Имя игрока 1 (красный)" />
+          <input type="text" id="name2" placeholder="Имя игрока 2 (синий)" />
+        </div>
+        <button type="button" onclick="setPlayers()">Начать игру</button>
+        <div id="step2Message" class="message hidden"></div>
+      </div>
+
+      <div id="step3" class="hidden">
+        <div id="turnInfo" class="info message"></div>
+        <div class="timer-box" id="timerBox">
+          <span>⏱</span>
+          <span class="timer-value" id="timerValue">--</span>
+        </div>
+        <div class="letters small" id="poolDisplay2"></div>
+        <input type="text" id="attempt" placeholder="Введите слово..." />
+        <button type="button" onclick="submitWord()">Отправить</button>
+        <button type="button" class="btn-end" onclick="endGame()">Завершить игру</button>
+        <div id="message" class="message"></div>
+        <div class="scores" id="scores"></div>
+      </div>
+
+      <div id="step4" class="hidden">
+        <h2>Игра окончена!</h2>
+        <div class="scores" id="finalScores"></div>
+        <br>
+        <button type="button" onclick="location.reload()">Играть снова</button>
+      </div>
+    </div>
+
+    <aside class="side-words right" id="rightWords">
+      <h3 id="rightWordsTitle">Игрок 2</h3>
+      <div class="total" id="rightTotal">0 очков</div>
+      <ul id="rightWordsList"></ul>
+    </aside>
+  </div>
+
+  <script>
+    // ==================== АУДИО ЯДРО ====================
+    let audioCtx = null;
+    let masterGain = null;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 1.0;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    ["pointerdown", "mousedown", "keydown", "touchstart"].forEach(evt => {
+      window.addEventListener(evt, () => {
+        unlockAudio();
+        if (musicOn && !musicTimer) startBackgroundMusic();
+      }, { passive: true });
+    });
+
+    function playTone(freq, duration, type = "sine", volume = 0.2, delay = 0) {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    // ==================== ЗВУК МЕХАНИЧЕСКОЙ КЛАВИАТУРЫ ====================
+    function makeNoiseBuffer(durationSec) {
+      const len = Math.floor(audioCtx.sampleRate * durationSec);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        // Быстро затухающий шум — «щелчок» свитча
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
+      }
+      return buf;
+    }
+
+        function soundMechanicalKey(kind = "letter") {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+
+      let clickFreq = 2200;
+      let thockFreq = 140;
+      let noiseDur = 0.025;
+      let clickVol = 0.8;   // было 0.12 — громче в ~6-7 раз
+      let thockVol = 1.0;   // было 0.15
+
+      if (kind === "space") {
+        clickFreq = 1200; thockFreq = 90; noiseDur = 0.04;
+        clickVol = 0.6; thockVol = 1.3;
+      } else if (kind === "backspace") {
+        clickFreq = 2600; thockFreq = 160; noiseDur = 0.02;
+        clickVol = 1.0; thockVol = 0.8;
+      } else if (kind === "enter") {
+        clickFreq = 1800; thockFreq = 110; noiseDur = 0.035;
+        clickVol = 0.9; thockVol = 1.3;
+      }
+
+      // 1) Шумовой «щелчок» (атака свитча)
+      const noiseSrc = audioCtx.createBufferSource();
+      noiseSrc.buffer = makeNoiseBuffer(noiseDur);
+
+      const noiseFilter = audioCtx.createBiquadFilter();
+      noiseFilter.type = "bandpass";
+      noiseFilter.frequency.value = clickFreq;
+      noiseFilter.Q.value = 1.2;
+
+      const noiseGain = audioCtx.createGain();
+      noiseGain.gain.setValueAtTime(clickVol, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + noiseDur);
+
+      noiseSrc.connect(noiseFilter);
+      noiseFilter.connect(noiseGain);
+      noiseGain.connect(masterGain);
+      noiseSrc.start(now);
+
+      // 2) Низкий «стук» (корпус/пластина)
+      const thock = audioCtx.createOscillator();
+      const thockGain = audioCtx.createGain();
+      thock.type = "triangle";
+      thock.frequency.setValueAtTime(thockFreq, now);
+      thock.frequency.exponentialRampToValueAtTime(thockFreq * 0.6, now + 0.04);
+      thockGain.gain.setValueAtTime(thockVol, now);
+      thockGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      thock.connect(thockGain);
+      thockGain.connect(masterGain);
+      thock.start(now);
+      thock.stop(now + 0.06);
+    }
+
+    // Вешаем звук клавиш на все текстовые поля
+    function attachKeyboardSounds() {
+      const inputs = document.querySelectorAll('input[type="text"]');
+      inputs.forEach(inp => {
+        inp.addEventListener("keydown", (e) => {
+          if (e.repeat) return; // не дребезжать при удержании
+          if (e.key === " ") {
+            soundMechanicalKey("space");
+          } else if (e.key === "Backspace") {
+            soundMechanicalKey("backspace");
+          } else if (e.key === "Enter") {
+            soundMechanicalKey("enter");
+          } else if (e.key.length === 1) {
+            soundMechanicalKey("letter");
+          }
+        });
+      });
+    }
+
+    // ==================== ОСТАЛЬНЫЕ ЗВУКИ ====================
+    function soundClick() { playTone(660, 0.08, "triangle", 0.2); }
+    function soundTick() { playTone(880, 0.05, "square", 0.09); }
+    function soundTickDanger() { playTone(1200, 0.06, "square", 0.16); }
+    function soundTimeout() {
+      playTone(330, 0.18, "sawtooth", 0.22);
+      playTone(220, 0.25, "sawtooth", 0.22, 0.15);
+    }
+    function soundSuccess() {
+      playTone(523, 0.12, "sine", 0.22);
+      playTone(659, 0.12, "sine", 0.22, 0.1);
+      playTone(784, 0.18, "sine", 0.22, 0.2);
+    }
+    function soundError() {
+      playTone(220, 0.15, "square", 0.2);
+      playTone(180, 0.2, "square", 0.2, 0.12);
+    }
+    function soundFanfare() {
+      const notes = [
+        { f: 523, t: 0.00, d: 0.15 }, { f: 659, t: 0.14, d: 0.15 },
+        { f: 784, t: 0.28, d: 0.15 }, { f: 1047, t: 0.42, d: 0.25 },
+        { f: 784, t: 0.70, d: 0.12 }, { f: 1047, t: 0.84, d: 0.45 },
+      ];
+      notes.forEach(n => playTone(n.f, n.d, "triangle", 0.25, n.t));
+    }
+
+    // ==================== МУЗЫКА ====================
+    let musicOn = true;
+    let musicTimer = null;
+    let musicStep = 0;
+
+    const CHORDS = [
+      [220.00, 261.63, 329.63], // Am
+      [174.61, 220.00, 261.63], // F
+      [261.63, 329.63, 392.00], // C
+      [196.00, 246.94, 293.66], // G
+    ];
+
+    function playChordPad(freqs, volume = 0.10, duration = 3.8) {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      freqs.forEach((freq) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 1.0);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + duration + 0.1);
+
+        const osc2 = audioCtx.createOscillator();
+        const gain2 = audioCtx.createGain();
+        osc2.type = "triangle";
+        osc2.frequency.setValueAtTime(freq * 2, now);
+        gain2.gain.setValueAtTime(0.0001, now);
+        gain2.gain.exponentialRampToValueAtTime(volume * 0.35, now + 1.2);
+        gain2.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc2.connect(gain2);
+        gain2.connect(masterGain);
+        osc2.start(now);
+        osc2.stop(now + duration + 0.1);
+      });
+    }
+
+    function playSoftMelody() {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const notes = [659.25, 783.99, 880.00, 783.99];
+      notes.forEach((f, i) => {
+        const t = now + 0.4 + i * 0.9;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.06, t + 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(t);
+        osc.stop(t + 1.2);
+      });
+    }
+
+    function startBackgroundMusic() {
+      if (!musicOn) return;
+      unlockAudio();
+      if (!audioCtx) return;
+      if (musicTimer) return;
+      musicStep = 0;
+      playMusicCycle();
+      musicTimer = setInterval(playMusicCycle, 4000);
+    }
+
+    function playMusicCycle() {
+      if (!musicOn) return;
+      if (!audioCtx) return;
+      const chord = CHORDS[musicStep % CHORDS.length];
+      playChordPad(chord, 0.10, 3.8);
+      playSoftMelody();
+      musicStep++;
+    }
+
+    function stopBackgroundMusic() {
+      if (musicTimer) {
+        clearInterval(musicTimer);
+        musicTimer = null;
+      }
+    }
+
+    function toggleMusic() {
+      unlockAudio();
+      soundClick();
+      musicOn = !musicOn;
+      const btn = document.getElementById("musicToggle");
+      if (musicOn) {
+        btn.textContent = "🎵 Музыка: Вкл";
+        startBackgroundMusic();
+      } else {
+        btn.textContent = "🔇 Музыка: Выкл";
+        stopBackgroundMusic();
+      }
+    }
+
+    // ==================== ФОН ====================
+    const ALPHABET = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ";
+    const bg = document.getElementById("bgLetters");
+
+    function createFloatingLetters(count = 28) {
+      for (let i = 0; i < count; i++) {
+        const span = document.createElement("span");
+        span.className = "bg-letter";
+        span.textContent = ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+        const size = 40 + Math.random() * 110;
+        const left = Math.random() * 100;
+        const duration = 18 + Math.random() * 22;
+        const delay = -Math.random() * 40;
+        const drift = (Math.random() - 0.5) * 220;
+        const rot = (Math.random() - 0.5) * 90;
+        span.style.fontSize = size + "px";
+        span.style.left = left + "%";
+        span.style.animationDuration = duration + "s";
+        span.style.animationDelay = delay + "s";
+        span.style.setProperty("--drift", drift + "px");
+        span.style.setProperty("--rot", rot + "deg");
+        bg.appendChild(span);
+      }
+    }
+    createFloatingLetters();
+
+    // ==================== СОСТОЯНИЕ ====================
+    let players = {};
+    let currentPlayer = 1;
+    let scores = {};
+    let turnTime = 30;
+    let selectedDifficulty = "easy";
+    let timerInterval = null;
+    let timeLeft = 0;
+    let timerActive = false;
+
+    function selectDifficulty(btn) {
+      soundClick();
+      document.querySelectorAll(".diff-btn").forEach(b => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      selectedDifficulty = btn.dataset.diff;
+    }
+
+    function setTurnTheme(playerNum) {
+      document.body.classList.remove("turn-red", "turn-blue");
+      if (playerNum === 1) document.body.classList.add("turn-red");
+      if (playerNum === 2) document.body.classList.add("turn-blue");
+    }
+
+    // ==================== ТАЙМЕР ====================
+    function stopTimer() {
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      timerActive = false;
+      document.getElementById("timerBox").classList.remove("warning", "danger");
+    }
+
+    function startTimer() {
+      stopTimer();
+      timeLeft = turnTime;
+      timerActive = true;
+      updateTimerDisplay();
+      timerInterval = setInterval(() => {
+        if (!timerActive) return;
+        timeLeft -= 1;
+        updateTimerDisplay();
+        if (timeLeft <= 5 && timeLeft > 0) soundTickDanger();
+        else if (timeLeft > 5) soundTick();
+        if (timeLeft <= 0) {
+          stopTimer();
+          soundTimeout();
+          handleTimeout();
+        }
+      }, 1000);
+    }
+
+    function continueTimer() {
+      if (!timerActive) return;
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (!timerActive) return;
+        timeLeft -= 1;
+        updateTimerDisplay();
+        if (timeLeft <= 5 && timeLeft > 0) soundTickDanger();
+        else if (timeLeft > 5) soundTick();
+        if (timeLeft <= 0) {
+          stopTimer();
+          soundTimeout();
+          handleTimeout();
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const box = document.getElementById("timerBox");
+      const val = document.getElementById("timerValue");
+      val.textContent = timeLeft + " сек";
+      box.classList.remove("warning", "danger");
+      if (timeLeft <= 5) box.classList.add("danger");
+      else if (timeLeft <= Math.ceil(turnTime / 2)) box.classList.add("warning");
+    }
+
+    async function handleTimeout() {
+      document.getElementById("attempt").disabled = true;
+      const res = await fetch("/turn", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({word: "", timeout: true})
+      });
+      const data = await res.json();
+      document.getElementById("attempt").disabled = false;
+      document.getElementById("attempt").value = "";
+      if (!data.ok) { showMessage(data.error, "error"); return; }
+      scores = data.scores;
+      currentPlayer = data.next_player;
+      showMessage(data.message, "warning-msg");
+      setTurnTheme(currentPlayer);
+      updateTurnInfo();
+      renderScores();
+      startTimer();
+    }
+
+    // ==================== ЗАПУСК ====================
+    async function startCustom() {
+      unlockAudio();
+      soundClick();
+      const word = document.getElementById("baseWord").value.trim();
+      const res = await fetch("/start", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({mode: "custom", word, difficulty: selectedDifficulty})
+      });
+      const data = await res.json();
+      if (!data.ok) { soundError(); showStep1Message(data.error, "error"); return; }
+      applyStartData(data, false);
+    }
+
+    async function startRandom() {
+      unlockAudio();
+      soundClick();
+      const res = await fetch("/start", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({mode: "random", difficulty: selectedDifficulty})
+      });
+      const data = await res.json();
+      if (!data.ok) { soundError(); showStep1Message(data.error, "error"); return; }
+      applyStartData(data, true);
+    }
+
+    function applyStartData(data, isRandom) {
+      turnTime = data.turn_time;
+      document.getElementById("step1").classList.add("hidden");
+      document.getElementById("step2").classList.remove("hidden");
+      document.getElementById("baseDisplay").textContent = data.all_letters;
+      document.getElementById("poolDisplay").textContent = data.pool_display;
+      document.getElementById("poolDisplay2").textContent = data.pool_display;
+      const badge = document.getElementById("randomBadge");
+      if (isRandom) badge.classList.remove("hidden");
+      else badge.classList.add("hidden");
+    }
+
+    async function setPlayers() {
+      unlockAudio();
+      soundClick();
+      const name1 = document.getElementById("name1").value.trim();
+      const name2 = document.getElementById("name2").value.trim();
+      const res = await fetch("/players", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({name1, name2})
+      });
+      const data = await res.json();
+      if (!data.ok) { soundError(); showStep2Message(data.error, "error"); return; }
+      players = data.players;
+      scores = data.scores;
+      currentPlayer = data.current_player;
+      turnTime = data.turn_time;
+      document.getElementById("step2").classList.add("hidden");
+      document.getElementById("step3").classList.remove("hidden");
+      setTurnTheme(currentPlayer);
+      updateTurnInfo();
+      renderScores();
+      startTimer();
+    }
+
+    async function submitWord() {
+      unlockAudio();
+      soundClick();
+      if (!timerActive) return;
+      const word = document.getElementById("attempt").value.trim();
+      if (!word) return;
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      document.getElementById("attempt").disabled = true;
+      const res = await fetch("/turn", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({word})
+      });
+      const data = await res.json();
+      document.getElementById("attempt").disabled = false;
+      document.getElementById("attempt").value = "";
+      if (!data.ok) {
+        soundError();
+        showMessage(data.error, "error");
+        continueTimer();
+        return;
+      }
+      timerActive = false;
+      soundSuccess();
+      scores = data.scores;
+      currentPlayer = data.next_player;
+      showMessage(data.message, "success");
+      setTurnTheme(currentPlayer);
+      updateTurnInfo();
+      renderScores();
+      startTimer();
+    }
+
+    async function endGame() {
+      unlockAudio();
+      soundClick();
+      stopTimer();
+      const res = await fetch("/end", { method: "POST" });
+      const data = await res.json();
+      players = data.players;
+      document.getElementById("step3").classList.add("hidden");
+      document.getElementById("step4").classList.remove("hidden");
+      document.body.classList.remove("turn-red", "turn-blue");
+      renderFinalScores(data.scores);
+      renderSideWords(data.player_words);
+      soundFanfare();
+    }
+
+    function updateTurnInfo() {
+      const name = players[String(currentPlayer)] || `Игрок ${currentPlayer}`;
+      const colorWord = currentPlayer === 1 ? "красный" : "синий";
+      document.getElementById("turnInfo").textContent = `Ход игрока: ${name} (${colorWord})`;
+    }
+
+    function renderScores() {
+      const container = document.getElementById("scores");
+      container.innerHTML = "";
+      [1, 2].forEach(num => {
+        const key = String(num);
+        const div = document.createElement("div");
+        div.className = `score-card p${num}` + (currentPlayer === num ? " active" : "");
+        const name = players[key] || `Игрок ${num}`;
+        div.textContent = `${name}: ${scores[key] ?? 0} очков`;
+        container.appendChild(div);
+      });
+    }
+
+    function renderFinalScores(finalScores) {
+      const container = document.getElementById("finalScores");
+      container.innerHTML = "";
+      const top = Math.max(...Object.values(finalScores));
+      const winners = Object.entries(finalScores).filter(([, s]) => s === top).map(([p]) => p);
+      [1, 2].forEach(num => {
+        const key = String(num);
+        const div = document.createElement("div");
+        div.className = `score-card p${num}`;
+        if (winners.includes(key)) div.classList.add("winner");
+        const name = players[key] || `Игрок ${num}`;
+        div.textContent = `${name}: ${finalScores[key] ?? 0} очков`;
+        container.appendChild(div);
+      });
+      const namesOfWinners = winners.map(k => players[k] || `Игрок ${k}`);
+      const msg = document.createElement("div");
+      msg.className = "message success";
+      msg.style.width = "100%";
+      msg.textContent = winners.length === 1
+        ? `🏆 ${namesOfWinners[0]} побеждает с ${top} очками!`
+        : `🤝 Ничья между ${namesOfWinners.join(" и ")} — по ${top} очков!`;
+      container.appendChild(msg);
+    }
+
+    function renderSideWords(playerWords) {
+      const left = document.getElementById("leftWords");
+      const right = document.getElementById("rightWords");
+      left.classList.add("visible");
+      right.classList.add("visible");
+      const name1 = players["1"] || "Игрок 1";
+      const name2 = players["2"] || "Игрок 2";
+      document.getElementById("leftWordsTitle").textContent = name1;
+      document.getElementById("rightWordsTitle").textContent = name2;
+      document.getElementById("leftTotal").textContent = `${scores["1"] ?? 0} очков`;
+      document.getElementById("rightTotal").textContent = `${scores["2"] ?? 0} очков`;
+      fillWordsList("leftWordsList", playerWords["1"] || []);
+      fillWordsList("rightWordsList", playerWords["2"] || []);
+    }
+
+    function fillWordsList(listId, words) {
+      const ul = document.getElementById(listId);
+      ul.innerHTML = "";
+      if (!words || words.length === 0) {
+        const li = document.createElement("li");
+        li.className = "empty";
+        li.textContent = "Слов нет";
+        ul.appendChild(li);
+        return;
+      }
+      words.forEach(item => {
+        const li = document.createElement("li");
+        const wordSpan = document.createElement("span");
+        wordSpan.textContent = item.word;
+        const ptsSpan = document.createElement("span");
+        ptsSpan.className = "pts";
+        ptsSpan.textContent = `+${item.points}`;
+        li.appendChild(wordSpan);
+        li.appendChild(ptsSpan);
+        ul.appendChild(li);
+      });
+    }
+
+    function showStep1Message(text, type) {
+      const el = document.getElementById("step1Message");
+      el.textContent = text;
+      el.className = "message " + type;
+    }
+    function showStep2Message(text, type) {
+      const el = document.getElementById("step2Message");
+      el.textContent = text;
+      el.className = "message " + type;
+    }
+    function showMessage(text, type) {
+      const el = document.getElementById("message");
+      el.textContent = text;
+      el.className = "message " + type;
+    }
+
+    // Подключаем звук клавиатуры при загрузке
+    attachKeyboardSounds();
+  </script>
+</body>
+</html>

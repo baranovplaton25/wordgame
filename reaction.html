@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Тест на реакцию</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #1e1b4b;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.15s ease;
+      user-select: none;
+    }
+
+    body.state-idle { background: linear-gradient(135deg, #1e1b4b 0%, #4c1d95 50%, #1e3a8a 100%); }
+    body.state-wait { background: linear-gradient(135deg, #5a0a0a 0%, #991b1b 50%, #450a0a 100%); }
+    body.state-go { background: linear-gradient(135deg, #064e3b 0%, #10b981 50%, #047857 100%); }
+    body.state-early { background: linear-gradient(135deg, #451a03 0%, #b45309 50%, #451a03 100%); }
+
+    /* Быстрые белые полоски */
+    .bg-streaks {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .streak {
+      position: absolute;
+      bottom: -30vh;
+      width: 3px;
+      background: linear-gradient(to top, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
+      border-radius: 999px;
+      will-change: transform, opacity;
+      animation: streakUp linear infinite;
+    }
+
+    @keyframes streakUp {
+      0% {
+        transform: translate3d(0, 0, 0) rotate(var(--tilt, 0deg));
+        opacity: 0;
+      }
+      10% { opacity: 1; }
+      85% { opacity: 1; }
+      100% {
+        transform: translate3d(var(--drift, 0px), -140vh, 0) rotate(var(--tilt, 0deg));
+        opacity: 0;
+      }
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      background: rgba(15, 15, 40, 0.65);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 28px;
+      padding: 48px 56px;
+      max-width: 760px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+    }
+
+    h1 { margin: 0 0 12px; font-size: 44px; letter-spacing: 1px; }
+    .subtitle { color: #d8d8f0; font-size: 20px; margin-bottom: 28px; }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 18px 22px;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 22px;
+      outline: none;
+      margin-bottom: 18px;
+      text-align: center;
+    }
+    input::placeholder { color: rgba(255, 255, 255, 0.55); }
+
+    button {
+      background: linear-gradient(90deg, #ff7e5f, #feb47b);
+      border: none;
+      color: #1a1a2e;
+      font-weight: 800;
+      padding: 20px 26px;
+      border-radius: 16px;
+      cursor: pointer;
+      font-size: 24px;
+      width: 100%;
+      transition: transform 0.12s, box-shadow 0.2s;
+      box-shadow: 0 8px 20px rgba(255, 126, 95, 0.4);
+    }
+    button:hover { transform: translateY(-2px) scale(1.015); }
+    button:active { transform: translateY(0) scale(0.99); }
+
+    .hidden { display: none; }
+
+    .reaction-area {
+      margin: 20px 0;
+      padding: 50px 20px;
+      border-radius: 22px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-size: 36px;
+      font-weight: 800;
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      user-select: none;
+    }
+    .reaction-area.wait { background: rgba(220, 40, 40, 0.25); border-color: #ff5a5a; }
+    .reaction-area.go {
+      background: rgba(16, 185, 129, 0.4);
+      border-color: #34d399;
+      animation: pulseGo 0.3s ease-in-out infinite alternate;
+    }
+    .reaction-area.early { background: rgba(245, 158, 11, 0.3); border-color: #fbbf24; }
+
+    @keyframes pulseGo {
+      from { transform: scale(1); }
+      to { transform: scale(1.03); }
+    }
+
+    .stats {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    .stat-box {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 14px;
+      padding: 12px 18px;
+      font-size: 18px;
+    }
+    .stat-box b { color: #ffd93d; font-size: 22px; }
+
+    .result-big { font-size: 56px; font-weight: 900; color: #ffd93d; margin: 10px 0; }
+    .result-label { font-size: 24px; margin-bottom: 8px; }
+
+    .back-link {
+      position: fixed; bottom: 20px; left: 20px; z-index: 10;
+      background: rgba(15, 15, 40, 0.7);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      color: #fff; border-radius: 16px; padding: 12px 18px;
+      font-size: 18px; font-weight: 700; text-decoration: none;
+      transition: all 0.2s;
+    }
+    .back-link:hover { background: rgba(40, 40, 90, 0.8); transform: translateY(-2px); }
+
+    @media (max-width: 600px) {
+      .card { padding: 30px 22px; }
+      h1 { font-size: 32px; }
+      .result-big { font-size: 42px; }
+    }
+  </style>
+</head>
+<body class="state-idle">
+
+  <div class="bg-streaks" id="bgStreaks"></div>
+  <a href="/" class="back-link">← В меню</a>
+
+  <div class="card">
+    <h1>⚡ Тест на реакцию</h1>
+    <div class="subtitle">Нажми как можно быстрее, когда экран станет зелёным!</div>
+
+    <div id="stepStart">
+      <input type="text" id="playerName" placeholder="Введите ваше имя" value="Игрок" />
+      <button type="button" id="startBtn">Начать тест</button>
+    </div>
+
+    <div id="stepGame" class="hidden">
+      <div class="stats">
+        <div class="stat-box">Попытка: <b id="attemptNum">1 / 5</b></div>
+        <div class="stat-box">Лучшее время: <b id="bestTimeDisplay">—</b></div>
+      </div>
+
+      <div id="reactionArea" class="reaction-area">Нажми «Старт»</div>
+      <div id="roundMessage" style="min-height: 28px; font-size: 20px; margin-top: 10px; color: #ffd93d;"></div>
+    </div>
+
+    <div id="stepResult" class="hidden">
+      <div class="result-label" id="finalPlayerName">Игрок</div>
+      <div class="result-big" id="finalAverage">—</div>
+      <div class="result-label">среднее время реакции</div>
+      <div class="stats">
+        <div class="stat-box">Лучшее: <b id="finalBest">—</b></div>
+        <div class="stat-box">Рекорд: <b id="finalRecord">—</b></div>
+      </div>
+      <div id="finalVerdict" style="font-size: 24px; margin: 18px 0; font-weight: 700;"></div>
+      <button type="button" onclick="location.reload()">Пройти ещё раз</button>
+    </div>
+  </div>
+
+  <script>
+    // ==================== ЗВУКИ ====================
+    let audioCtx = null;
+    let masterGain = null;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 1.0;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playTone(freq, duration, type = "sine", volume = 0.25, delay = 0) {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function soundClick() { playTone(660, 0.07, "triangle", 0.2); }
+    function soundWait() { playTone(220, 0.15, "sine", 0.2); }
+    function soundGo() { playTone(1200, 0.18, "square", 0.3); }
+    function soundEarly() {
+      playTone(250, 0.15, "sawtooth", 0.25);
+      playTone(200, 0.2, "sawtooth", 0.25, 0.12);
+    }
+    function soundSuccess(ms) {
+      if (ms < 220) {
+        playTone(523, 0.1, "triangle", 0.25);
+        playTone(659, 0.1, "triangle", 0.25, 0.08);
+        playTone(784, 0.15, "triangle", 0.25, 0.16);
+      } else {
+        playTone(660, 0.1, "sine", 0.2);
+      }
+    }
+
+    // ==================== ФОН: БЕЛЫЕ ПОЛОСКИ ====================
+    const streaksContainer = document.getElementById("bgStreaks");
+
+    function createStreaks(count = 35) {
+      for (let i = 0; i < count; i++) {
+        const streak = document.createElement("div");
+        streak.className = "streak";
+
+        const left = Math.random() * 100;
+        const height = 120 + Math.random() * 280;
+        const width = 1 + Math.random() * 3;
+        const duration = 0.6 + Math.random() * 1.2;
+        const delay = -Math.random() * 2;
+        const drift = (Math.random() - 0.5) * 80;
+        const tilt = (Math.random() - 0.5) * 14;
+        const opacity = 0.25 + Math.random() * 0.35;
+
+        streak.style.left = left + "%";
+        streak.style.height = height + "px";
+        streak.style.width = width + "px";
+        streak.style.opacity = opacity;
+        streak.style.animationDuration = duration + "s";
+        streak.style.animationDelay = delay + "s";
+        streak.style.setProperty("--drift", drift + "px");
+        streak.style.setProperty("--tilt", tilt + "deg");
+
+        streaksContainer.appendChild(streak);
+      }
+    }
+    createStreaks();
+
+    // ==================== ЛОГИКА ====================
+    const TOTAL_ROUNDS = 5;
+    let currentRound = 0;
+    let times = [];
+    let currentTimeout = null;
+    let waitingForGo = false;
+    let goTimestamp = 0;
+    let canClick = false;
+    let playerName = "Игрок";
+
+    const els = {
+      stepStart: document.getElementById("stepStart"),
+      stepGame: document.getElementById("stepGame"),
+      stepResult: document.getElementById("stepResult"),
+      reactionArea: document.getElementById("reactionArea"),
+      roundMessage: document.getElementById("roundMessage"),
+      attemptNum: document.getElementById("attemptNum"),
+      bestTimeDisplay: document.getElementById("bestTimeDisplay"),
+      playerNameInput: document.getElementById("playerName"),
+      finalPlayerName: document.getElementById("finalPlayerName"),
+      finalAverage: document.getElementById("finalAverage"),
+      finalBest: document.getElementById("finalBest"),
+      finalRecord: document.getElementById("finalRecord"),
+      finalVerdict: document.getElementById("finalVerdict"),
+    };
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      unlockAudio();
+      soundClick();
+      playerName = els.playerNameInput.value.trim() || "Игрок";
+      els.stepStart.classList.add("hidden");
+      els.stepGame.classList.remove("hidden");
+      currentRound = 0;
+      times = [];
+      nextRound();
+    });
+
+    function nextRound() {
+      if (currentRound >= TOTAL_ROUNDS) {
+        finishGame();
+        return;
+      }
+      currentRound++;
+      els.attemptNum.textContent = `${currentRound} / ${TOTAL_ROUNDS}`;
+      els.roundMessage.textContent = "";
+      document.body.className = "state-wait";
+      els.reactionArea.className = "reaction-area wait";
+      els.reactionArea.textContent = "Приготовься...";
+      soundWait();
+
+      waitingForGo = true;
+      canClick = true;
+      goTimestamp = 0;
+
+      const delay = 1500 + Math.random() * 2500;
+      currentTimeout = setTimeout(() => {
+        waitingForGo = false;
+        goTimestamp = performance.now();
+        document.body.className = "state-go";
+        els.reactionArea.className = "reaction-area go";
+        els.reactionArea.textContent = "ЖМИ!";
+        soundGo();
+      }, delay);
+    }
+
+    function handleAreaClick() {
+      if (!canClick) return;
+
+      if (waitingForGo) {
+        clearTimeout(currentTimeout);
+        waitingForGo = false;
+        canClick = false;
+        goTimestamp = 0;
+        currentRound--;
+
+        document.body.className = "state-early";
+        els.reactionArea.className = "reaction-area early";
+        els.reactionArea.textContent = "Слишком рано!";
+        soundEarly();
+        els.roundMessage.textContent = "Попытка не засчитана. Сейчас начнётся заново...";
+
+        setTimeout(() => {
+          nextRound();
+        }, 1000);
+        return;
+      }
+
+      if (!waitingForGo && goTimestamp > 0) {
+        canClick = false;
+        const reactionMs = Math.round(performance.now() - goTimestamp);
+        times.push(reactionMs);
+        soundSuccess(reactionMs);
+
+        const best = Math.min(...times);
+        els.bestTimeDisplay.textContent = best + " мс";
+
+        let verdict = "";
+        if (reactionMs < 180) verdict = "⚡ Молния!";
+        else if (reactionMs < 250) verdict = "🚀 Быстро!";
+        else if (reactionMs < 350) verdict = "👍 Неплохо";
+        else verdict = "🐢 Медленно";
+
+        els.roundMessage.textContent = `${reactionMs} мс — ${verdict}`;
+        els.reactionArea.className = "reaction-area";
+        els.reactionArea.textContent = `${reactionMs} мс`;
+
+        setTimeout(() => {
+          if (currentRound < TOTAL_ROUNDS) nextRound();
+          else finishGame();
+        }, 1200);
+      }
+    }
+
+    els.reactionArea.addEventListener("click", handleAreaClick);
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "Enter") {
+        e.preventDefault();
+        handleAreaClick();
+      }
+    });
+
+    function finishGame() {
+      canClick = false;
+      document.body.className = "state-idle";
+      els.stepGame.classList.add("hidden");
+      els.stepResult.classList.remove("hidden");
+
+      const avg = Math.round(times.reduce((a, b) => a + b, 0) / times.length);
+      const best = Math.min(...times);
+
+      els.finalPlayerName.textContent = playerName;
+      els.finalAverage.textContent = avg + " мс";
+      els.finalBest.textContent = best + " мс";
+
+      let record = parseInt(localStorage.getItem("reactionRecord") || "0", 10);
+      if (!record || avg < record) {
+        record = avg;
+        localStorage.setItem("reactionRecord", String(record));
+        els.finalVerdict.textContent = "🎉 Новый рекорд!";
+        playTone(523, 0.12, "triangle", 0.25);
+        playTone(659, 0.12, "triangle", 0.25, 0.1);
+        playTone(784, 0.15, "triangle", 0.25, 0.2);
+        playTone(1047, 0.3, "triangle", 0.25, 0.35);
+      } else {
+        if (avg < 200) els.finalVerdict.textContent = "⚡ Реакция супергероя!";
+        else if (avg < 280) els.finalVerdict.textContent = "🚀 Отличный результат!";
+        else if (avg < 380) els.finalVerdict.textContent = "👍 Хорошо!";
+        else els.finalVerdict.textContent = "🐢 Можно потренироваться!";
+      }
+      els.finalRecord.textContent = record + " мс";
+    }
+  </script>
+</body>
+</html>
